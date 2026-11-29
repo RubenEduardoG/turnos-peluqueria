@@ -1,45 +1,53 @@
 -- =====================================================================
--- 01 · Esquema base — plataforma para varias peluquerías
+-- 001 · Esquema — plataforma de turnos para barberías
 --
--- Cada peluquería (tabla `shops`) tiene un solo profesional, su propia
--- dirección (tuapp/<slug>), su agenda y sus clientes. Todos los datos
--- llevan shop_id y la seguridad (RLS) impide ver datos de otra peluquería.
+-- Cada barbería (`shops`) tiene su dirección (/#/<slug>), su logo y sus
+-- colores, uno o más barberos, servicios, clientes y agenda. Todo lleva
+-- shop_id y RLS. Los miembros del panel (`shop_members`) tienen rol
+-- owner o barber, como tournament_members en Canchita.
 --
--- Regla central: todo lo que ocupa tiempo en una agenda (turnos,
--- retenciones temporales y bloqueos) vive en `agenda`, y una restricción
--- de exclusión impide que dos filas activas DE LA MISMA PELUQUERÍA se
--- superpongan. La garantía contra reservas duplicadas la da la base.
+-- Regla central: todo lo que ocupa tiempo (turnos, bloqueos, vacaciones y
+-- retenciones de la lista de espera) vive en `agenda`, y una restricción
+-- de exclusión impide que dos filas activas DEL MISMO BARBERO se superpongan.
 -- =====================================================================
 
 set search_path = public, extensions;
 create extension if not exists btree_gist with schema extensions;
 
 -- ---------------------------------------------------------------------
--- Dueños de la plataforma (pueden activar y suspender peluquerías)
--- Se cargan a mano: insert into platform_admins (user_id) values ('<uuid>');
+-- Plataforma
 -- ---------------------------------------------------------------------
 create table public.platform_admins (
   user_id    uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
 
+create table public.platform_settings (
+  id      boolean primary key default true check (id),
+  app_url text check (app_url is null or app_url ~ '^https://[^\s]+[^/]$')
+);
+comment on column public.platform_settings.app_url is 'Dirección base de la app, sin barra final. Cada barbería queda en app_url/#/<slug>.';
+insert into public.platform_settings default values;
+
 -- ---------------------------------------------------------------------
--- Peluquerías (antes `settings`). Los valores por defecto son provisorios:
--- la reserva online arranca deshabilitada hasta que el peluquero cargue
--- sus servicios y horarios, y además la peluquería tiene que estar activa
--- (aprobada y al día con el pago).
+-- Barberías
 -- ---------------------------------------------------------------------
 create table public.shops (
   id                              uuid primary key default gen_random_uuid(),
   slug                            text not null unique
                                   check (slug ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'),
-  owner_user_id                   uuid not null unique references auth.users(id) on delete restrict,
   status                          text not null default 'pending'
                                   check (status in ('pending', 'active', 'suspended')),
-  paid_until                      date,          -- null = sin vencimiento
+  paid_until                      date,
   business_name                   text not null check (length(btrim(business_name)) between 2 and 80),
   whatsapp_phone                  text check (whatsapp_phone is null or whatsapp_phone ~ '^[0-9]{8,15}$'),
   address                         text check (address is null or length(address) <= 200),
+  about                           text check (about is null or length(about) <= 600),
+  instagram                       text check (instagram is null or instagram ~ '^[A-Za-z0-9._]{1,30}$'),
+  logo_path                       text check (logo_path is null or length(logo_path) <= 300),
+  color_primary                   text not null default '#1F5F4A' check (color_primary ~ '^#[0-9A-Fa-f]{6}$'),
+  color_ink                       text not null default '#141414' check (color_ink ~ '^#[0-9A-Fa-f]{6}$'),
+  deposit_link                    text check (deposit_link is null or deposit_link ~ '^https://[^\s]+$'),
   timezone                        text not null default 'America/Argentina/Buenos_Aires',
   booking_enabled                 boolean not null default false,
   auto_confirm                    boolean not null default true,
@@ -55,12 +63,12 @@ create table public.shops (
   offer_response_minutes          int  not null default 15  check (offer_response_minutes between 1 and 1440),
   offer_min_lead_minutes          int  not null default 60  check (offer_min_lead_minutes >= 0),
   proposal_response_hours         int  not null default 24  check (proposal_response_hours between 1 and 168),
+  loyalty_every                   int check (loyalty_every between 2 and 50),   -- null = sin tarjeta de fidelidad
+  loyalty_reward                  text check (loyalty_reward is null or length(loyalty_reward) <= 80),
   created_at                      timestamptz not null default now(),
   updated_at                      timestamptz not null default now()
 );
-
-comment on table public.shops is 'Una fila por peluquería. status: pending (registrada, falta aprobar) · active · suspended. paid_until: vencimiento del mes pago.';
-comment on column public.shops.slug is 'Dirección pública: tuapp/<slug>. No se cambia después de activar (el QR apunta ahí).';
+comment on table public.shops is 'status: pending (registrada, falta aprobar) · active · suspended. paid_until: vencimiento del mes pago.';
 
 create function public._shops_validate() returns trigger
 language plpgsql set search_path = public, pg_temp as $$
@@ -70,20 +78,40 @@ begin
   exception when others then
     raise exception 'ZONA_HORARIA_INVALIDA' using detail = new.timezone;
   end;
-  if new.slug in ('admin', 'api', 'app', 'demo', 'www', 'plataforma', 'super', 'turno', 'oferta',
-                  'login', 'registro', 'panel', 'soporte', 'ayuda', 'static', 'assets') then
+  if new.slug in ('admin', 'api', 'app', 'demo', 'www', 'plataforma', 'super', 'turno', 'turnos', 'oferta',
+                  'login', 'registro', 'panel', 'soporte', 'ayuda', 'static', 'assets', 'privacidad') then
     raise exception 'DIRECCION_RESERVADA';
   end if;
   new.updated_at := now();
   return new;
 end $$;
-
 create trigger shops_validate before insert or update on public.shops
   for each row execute function public._shops_validate();
 
+-- Quién entra al panel de cada barbería (una persona, una barbería)
+create table public.shop_members (
+  shop_id    uuid not null references public.shops(id) on delete cascade,
+  user_id    uuid not null unique references auth.users(id) on delete cascade,
+  role       text not null default 'barber' check (role in ('owner', 'barber')),
+  created_at timestamptz not null default now(),
+  primary key (shop_id, user_id)
+);
+
 -- ---------------------------------------------------------------------
--- Servicios
+-- Barberos, servicios y horarios
 -- ---------------------------------------------------------------------
+create table public.barbers (
+  id         uuid primary key default gen_random_uuid(),
+  shop_id    uuid not null references public.shops(id) on delete cascade,
+  name       text not null check (length(btrim(name)) between 1 and 60),
+  photo_path text check (photo_path is null or length(photo_path) <= 300),
+  user_id    uuid unique references auth.users(id) on delete set null,   -- si el barbero entra al panel
+  active     boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  unique (shop_id, id)
+);
+
 create table public.services (
   id               uuid primary key default gen_random_uuid(),
   shop_id          uuid not null references public.shops(id) on delete cascade,
@@ -92,27 +120,40 @@ create table public.services (
   price            numeric(12, 2) not null check (price >= 0),
   duration_minutes int not null check (duration_minutes between 5 and 600),
   buffer_minutes   int not null default 0 check (buffer_minutes between 0 and 120),
+  deposit_amount   numeric(12, 2) check (deposit_amount is null or deposit_amount > 0),   -- seña
   active           boolean not null default true,
   sort_order       int not null default 0,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now(),
   unique (shop_id, id)
 );
-create index services_shop_idx on public.services (shop_id);
 
--- Horario semanal (varias franjas por día = descansos). weekday 0 = domingo.
+-- Qué barbero hace qué servicio. Un barbero sin filas acá hace todos.
+create table public.barber_services (
+  shop_id    uuid not null references public.shops(id) on delete cascade,
+  barber_id  uuid not null,
+  service_id uuid not null,
+  primary key (barber_id, service_id),
+  foreign key (shop_id, barber_id)  references public.barbers  (shop_id, id) on delete cascade,
+  foreign key (shop_id, service_id) references public.services (shop_id, id) on delete cascade
+);
+
+-- Horario semanal de cada barbero. Día sin franjas = franco. Varias franjas = descansos.
 create table public.working_hours (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
-  weekday    smallint not null check (weekday between 0 and 6),
+  barber_id  uuid not null,
+  weekday    smallint not null check (weekday between 0 and 6),   -- 0 = domingo
   start_time time not null,
   end_time   time not null,
-  check (start_time < end_time)
+  check (start_time < end_time),
+  foreign key (shop_id, barber_id) references public.barbers (shop_id, id) on delete cascade
 );
-create index working_hours_shop_idx on public.working_hours (shop_id, weekday);
+create index working_hours_barber_idx on public.working_hours (barber_id, weekday);
 
--- Clientes de cada peluquería (por teléfono; el mismo teléfono en otra
--- peluquería es otro cliente)
+-- ---------------------------------------------------------------------
+-- Clientes (privados: nunca se muestran al público)
+-- ---------------------------------------------------------------------
 create table public.customers (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
@@ -127,21 +168,24 @@ create table public.customers (
 );
 
 -- ---------------------------------------------------------------------
--- Agenda: turnos, bloqueos y retenciones
+-- Agenda
 -- ---------------------------------------------------------------------
 create table public.agenda (
   id                uuid primary key default gen_random_uuid(),
   shop_id           uuid not null references public.shops(id) on delete cascade,
+  barber_id         uuid not null,
   kind              text not null check (kind in ('appointment', 'block', 'hold')),
   status            text not null,
   period            tstzrange not null,
   buffer_minutes    int not null default 0 check (buffer_minutes >= 0),
-  occupied          tstzrange not null,           -- period + tiempo extra; lo calcula un trigger
+  occupied          tstzrange not null,            -- period + tiempo extra (trigger)
   customer_id       uuid,
   service_id        uuid,
   service_name      text,
   price             numeric(12, 2),
   duration_minutes  int,
+  deposit_amount    numeric(12, 2),
+  deposit_status    text not null default 'none' check (deposit_status in ('none', 'pending', 'paid')),
   wants_earlier     boolean not null default false,
   can_rebook        boolean not null default false,
   customer_note     text check (customer_note is null or length(customer_note) <= 500),
@@ -154,6 +198,7 @@ create table public.agenda (
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
 
+  foreign key (shop_id, barber_id)   references public.barbers   (shop_id, id) on delete restrict,
   foreign key (shop_id, customer_id) references public.customers (shop_id, id) on delete restrict,
   foreign key (shop_id, service_id)  references public.services  (shop_id, id) on delete restrict,
   constraint agenda_period_valid check (
@@ -173,13 +218,13 @@ create table public.agenda (
   ),
   constraint agenda_hold_expiry check (kind <> 'hold' or hold_expires_at is not null),
 
-  -- LA regla: en una misma peluquería, dos filas activas nunca se superponen.
-  constraint agenda_no_overlap exclude using gist (shop_id with =, occupied with &&)
+  -- LA regla: un barbero nunca tiene dos cosas activas a la vez.
+  constraint agenda_no_overlap exclude using gist (barber_id with =, occupied with &&)
     where (status in ('pending', 'confirmed', 'completed', 'no_show', 'active'))
 );
-
-create index agenda_shop_lower_idx on public.agenda (shop_id, lower(period));
-create index agenda_customer_idx   on public.agenda (customer_id);
+create index agenda_shop_lower_idx   on public.agenda (shop_id, lower(period));
+create index agenda_barber_lower_idx on public.agenda (barber_id, lower(period));
+create index agenda_customer_idx     on public.agenda (customer_id);
 
 create function public._agenda_compute() returns trigger
 language plpgsql set search_path = public, pg_temp as $$
@@ -189,7 +234,6 @@ begin
   new.updated_at := now();
   return new;
 end $$;
-
 create trigger agenda_compute before insert or update of period, buffer_minutes, status
   on public.agenda for each row execute function public._agenda_compute();
 
@@ -199,11 +243,11 @@ create trigger agenda_compute before insert or update of period, buffer_minutes,
 create table public.freed_slots (
   id                    uuid primary key default gen_random_uuid(),
   shop_id               uuid not null references public.shops(id) on delete cascade,
+  barber_id             uuid not null references public.barbers(id) on delete cascade,
   start_at              timestamptz not null,
   local_day             date not null,
   origin_appointment_id uuid references public.agenda(id) on delete set null,
-  status                text not null default 'open'
-                        check (status in ('open', 'offering', 'filled', 'exhausted')),
+  status                text not null default 'open' check (status in ('open', 'offering', 'filled', 'exhausted')),
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now()
 );
@@ -218,8 +262,7 @@ create table public.offers (
   original_period  tstzrange not null,
   proposed_period  tstzrange not null,
   hold_id          uuid references public.agenda(id) on delete set null,
-  status           text not null check (status in
-                   ('pending_approval', 'sent', 'accepted', 'declined', 'expired', 'cancelled')),
+  status           text not null check (status in ('pending_approval', 'sent', 'accepted', 'declined', 'expired', 'cancelled')),
   token_hash       bytea unique,
   expires_at       timestamptz not null,
   has_push         boolean not null default false,
@@ -234,7 +277,7 @@ create index offers_status_idx on public.offers (status, expires_at);
 create index offers_freed_slot_idx on public.offers (freed_slot_id);
 
 -- ---------------------------------------------------------------------
--- Notificaciones push
+-- Avisos
 -- ---------------------------------------------------------------------
 create table public.push_subscriptions (
   id          uuid primary key default gen_random_uuid(),
@@ -248,10 +291,10 @@ create table public.push_subscriptions (
   unique (shop_id, endpoint)
 );
 
--- Celulares del peluquero (avisos de reservas, cambios y cancelaciones)
 create table public.admin_push_subscriptions (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
+  user_id    uuid not null references auth.users(id) on delete cascade,
   endpoint   text not null,
   p256dh     text not null,
   auth       text not null,
@@ -259,8 +302,6 @@ create table public.admin_push_subscriptions (
   unique (shop_id, endpoint)
 );
 
--- Cola que vacía la Edge Function de envío (Etapa 4). `url` puede tener
--- un enlace privado: se borra al enviarse.
 create table public.notification_queue (
   id          bigint generated always as identity primary key,
   shop_id     uuid not null references public.shops(id) on delete cascade,
@@ -279,10 +320,7 @@ create table public.notification_queue (
 );
 create index notification_queue_pending_idx on public.notification_queue (created_at) where sent_at is null;
 
--- ---------------------------------------------------------------------
--- Plantillas de mensajes para cancelaciones del peluquero
--- Variables: {nombre} {dia} {hora} {servicio} {negocio} {enlace}
--- ---------------------------------------------------------------------
+-- Mensajes para cancelaciones. Variables: {nombre} {dia} {hora} {servicio} {barbero} {negocio} {enlace}
 create table public.message_templates (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
@@ -294,11 +332,12 @@ create table public.message_templates (
 create index message_templates_shop_idx on public.message_templates (shop_id);
 
 -- ---------------------------------------------------------------------
--- Cobros del peluquero a sus clientes (registro manual, opcional)
+-- Caja, galería, pagos a la plataforma, historial
 -- ---------------------------------------------------------------------
 create table public.payments (
   id             uuid primary key default gen_random_uuid(),
   shop_id        uuid not null references public.shops(id) on delete cascade,
+  barber_id      uuid references public.barbers(id) on delete set null,
   appointment_id uuid references public.agenda(id) on delete set null,
   amount         numeric(12, 2) not null check (amount > 0),
   method         text not null check (length(btrim(method)) between 1 and 40),
@@ -307,22 +346,26 @@ create table public.payments (
 );
 create index payments_shop_idx on public.payments (shop_id, paid_at);
 
--- Pagos de cada peluquería a la plataforma (los registra el dueño de la plataforma)
-create table public.subscription_payments (
-  id          uuid primary key default gen_random_uuid(),
-  shop_id     uuid not null references public.shops(id) on delete cascade,
-  amount      numeric(12, 2) check (amount is null or amount >= 0),
-  paid_from   date not null,
-  paid_until  date not null,
-  note        text check (note is null or length(note) <= 300),
-  created_at  timestamptz not null default now(),
-  created_by  uuid references auth.users(id) on delete set null
+create table public.gallery_images (
+  id         uuid primary key default gen_random_uuid(),
+  shop_id    uuid not null references public.shops(id) on delete cascade,
+  path       text not null check (length(path) <= 300),
+  caption    text check (caption is null or length(caption) <= 120),
+  sort_order int not null default 0,
+  created_at timestamptz not null default now()
 );
-create index subscription_payments_shop_idx on public.subscription_payments (shop_id, created_at);
 
--- ---------------------------------------------------------------------
--- Historial de cambios de la agenda
--- ---------------------------------------------------------------------
+create table public.subscription_payments (
+  id         uuid primary key default gen_random_uuid(),
+  shop_id    uuid not null references public.shops(id) on delete cascade,
+  amount     numeric(12, 2) check (amount is null or amount >= 0),
+  paid_from  date not null,
+  paid_until date not null,
+  note       text check (note is null or length(note) <= 300),
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users(id) on delete set null
+);
+
 create table public.events (
   id         bigint generated always as identity primary key,
   shop_id    uuid not null references public.shops(id) on delete cascade,
@@ -342,26 +385,25 @@ begin
   if tg_op = 'INSERT' then
     insert into events (shop_id, agenda_id, actor, action, detail)
     values (new.shop_id, new.id, v_actor, 'created',
-            jsonb_build_object('kind', new.kind, 'status', new.status,
+            jsonb_build_object('kind', new.kind, 'status', new.status, 'barber_id', new.barber_id,
                                'start', lower(new.period), 'end', upper(new.period)));
-  elsif new.status is distinct from old.status or new.period is distinct from old.period then
+  elsif new.status is distinct from old.status or new.period is distinct from old.period
+        or new.barber_id is distinct from old.barber_id then
     insert into events (shop_id, agenda_id, actor, action, detail)
     values (new.shop_id, new.id, v_actor,
             case when new.status is distinct from old.status then 'status_changed' else 'moved' end,
-            jsonb_build_object('kind', new.kind,
-                               'from_status', old.status, 'to_status', new.status,
-                               'from_start', lower(old.period), 'to_start', lower(new.period)));
+            jsonb_build_object('kind', new.kind, 'from_status', old.status, 'to_status', new.status,
+                               'from_start', lower(old.period), 'to_start', lower(new.period),
+                               'from_barber', old.barber_id, 'to_barber', new.barber_id));
   end if;
   return null;
 end $$;
-
 create trigger agenda_log after insert or update on public.agenda
   for each row execute function public._agenda_log();
 
 create function public._touch() returns trigger
 language plpgsql set search_path = public, pg_temp as $$
 begin new.updated_at := now(); return new; end $$;
-
 create trigger services_touch    before update on public.services    for each row execute function public._touch();
 create trigger customers_touch   before update on public.customers   for each row execute function public._touch();
 create trigger freed_slots_touch before update on public.freed_slots for each row execute function public._touch();

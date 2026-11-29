@@ -1,0 +1,298 @@
+-- Pruebas de flujos completos: plataforma con varias barberías y varios barberos.
+-- Corre con test/correr_pruebas.sh. Termina con error ante el primer fallo.
+-- Servicios, horarios y nombres son DATOS DE PRUEBA.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+\pset tuples_only on
+\set ROOT 'reset role;'
+\set ANON 'reset role; set request.jwt.claims to ''''; set role anon;'
+\set SUPER 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-000000000001"}''; set role authenticated;'
+\set ADMIN 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-00000000a001"}''; set role authenticated;'
+\set BARB2 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-00000000d004"}''; set role authenticated;'
+\set ADMINB 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-00000000b002"}''; set role authenticated;'
+\set OTRO 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-00000000c003"}''; set role authenticated;'
+
+-- ---------- utilidades ----------
+create function public.t_ok(c boolean, m text) returns void language plpgsql as $$
+begin
+  if not coalesce(c, false) then raise exception 'FALLO: %', m; end if;
+  raise notice 'OK  %', m;
+end $$;
+create function public.t_err(p_sql text, p_expect text, m text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if position(p_expect in sqlerrm) > 0 then raise notice 'OK  % (error %)', m, p_expect; return; end if;
+    raise exception 'FALLO: % → se esperaba % y vino: %', m, p_expect, sqlerrm;
+  end;
+  raise exception 'FALLO: % → se esperaba el error %', m, p_expect;
+end $$;
+create function public.t_at(p_hora text, p_dias int) returns timestamptz language sql stable as $$
+  select (((now() at time zone 'America/Argentina/Buenos_Aires')::date + p_dias) + p_hora::time) at time zone 'America/Argentina/Buenos_Aires'
+$$;
+create function public.t_d(p_dias int) returns date language sql stable as $$
+  select (now() at time zone 'America/Argentina/Buenos_Aires')::date + p_dias
+$$;
+create function public.t_h(p_svc uuid, p_dias int, p_barber uuid default '00000000-0000-0000-0000-0000000000f1', p_slug text default 'barberia-a')
+returns setof timestamptz language sql stable as $$ select * from public.horarios_disponibles(p_slug, p_svc, p_barber, public.t_d(p_dias)) $$;
+grant execute on function public.t_ok(boolean, text), public.t_err(text, text, text), public.t_at(text, int),
+  public.t_d(int), public.t_h(uuid, int, uuid, text) to anon, authenticated;
+
+\set S60 '''00000000-0000-0000-0000-000000000060'''
+\set S30 '''00000000-0000-0000-0000-000000000030'''
+\set S6015 '''00000000-0000-0000-0000-000000000061'''
+\set S90 '''00000000-0000-0000-0000-000000000090'''
+\set SB '''00000000-0000-0000-0000-0000000000b1'''
+\set F1 '''00000000-0000-0000-0000-0000000000f1'''
+\set F2 '''00000000-0000-0000-0000-0000000000f2'''
+
+insert into auth.users values
+  ('00000000-0000-0000-0000-000000000001', 'duenio@plataforma.test'),
+  ('00000000-0000-0000-0000-00000000a001', 'barberia.a@test'),
+  ('00000000-0000-0000-0000-00000000b002', 'barberia.b@test'),
+  ('00000000-0000-0000-0000-00000000c003', 'otro@test'),
+  ('00000000-0000-0000-0000-00000000d004', 'barbero.dos@test');
+insert into platform_admins values ('00000000-0000-0000-0000-000000000001');
+
+\echo '--- 1. Registro y aprobación'
+:ADMIN
+select t_ok((registrar_barberia('barberia-a', 'Barbería A', '+54 9 11 0000-0000', 'Barbero Uno') ->> 'estado') = 'pending',
+            'la barbería A se registra: queda pendiente');
+select t_ok((mi_barberia() ->> 'rol') = 'owner', 'quien la registró queda como dueño');
+select t_err('select registrar_barberia(''otra'', ''Otra'')', 'YA_TENES_BARBERIA', 'una barbería por cuenta');
+select t_ok((select count(*) from barbers) = 1 and (select count(*) from message_templates) = 5,
+            'se crea su primer barbero y 5 mensajes listos');
+:ROOT
+update barbers set id = :F1 where name = 'Barbero Uno';
+:ADMIN
+update shops set slot_step_minutes = 30, min_booking_notice_minutes = 60, max_booking_days_ahead = 30,
+       min_cancel_notice_minutes = 120, min_reschedule_notice_minutes = 120, offer_response_minutes = 15,
+       offer_min_lead_minutes = 60, booking_enabled = true, deposit_link = 'https://mpago.la/prueba',
+       color_primary = '#AA3300', loyalty_every = 10, loyalty_reward = 'Corte gratis';
+insert into barbers (id, name) values (:F2, 'Barbero Dos');
+insert into services (id, name, price, duration_minutes, buffer_minutes, deposit_amount) values
+  (:S60, 'Servicio 60', 1000, 60, 0, null), (:S30, 'Servicio 30', 500, 30, 0, null),
+  (:S6015, 'Servicio 60 + 15 extra', 1200, 60, 15, 300), (:S90, 'Servicio 90', 1500, 90, 0, null);
+insert into barber_services (barber_id, service_id) values (:F2, :S30);
+insert into working_hours (barber_id, weekday, start_time, end_time)
+  select :F1::uuid, d, time '09:00', time '13:00' from generate_series(0, 6) d
+  union all select :F1::uuid, d, time '14:00', time '20:00' from generate_series(0, 6) d
+  union all select :F2::uuid, d, time '09:00', time '13:00' from generate_series(0, 6) d;
+select t_err('update shops set status = ''active''', 'permission denied', 'el dueño no puede activarse solo');
+select t_err('update shops set paid_until = current_date + 365', 'permission denied', 'ni extender su vencimiento');
+select t_err('update shops set slug = ''otra-direccion''', 'permission denied', 'ni cambiar la dirección del QR');
+:ANON
+select t_err('select barberia_bundle(''barberia-a'')', 'BARBERIA_INEXISTENTE', 'pendiente: no es pública');
+:OTRO
+select t_err('select registrar_barberia(''barberia-a'', ''Copia'')', 'DIRECCION_EN_USO', 'dirección tomada');
+select t_err('select registrar_barberia(''panel'', ''Panel'')', 'DIRECCION_RESERVADA', 'dirección reservada');
+select t_err('select super_barberias()', 'NO_AUTORIZADO', 'un usuario común no ve el panel de la plataforma');
+:SUPER
+select super_configurar('https://prueba.pages.dev') is not null as x \gset
+select t_ok((select estado from super_barberias() where slug = 'barberia-a') = 'pending', 'el dueño de la plataforma ve la solicitud');
+select t_ok((super_activar((select id from super_barberias() where slug = 'barberia-a')) ->> 'vence')::date
+            = (t_d(0) + interval '1 month')::date - 1, 'activa A por un mes');
+:ANON
+select barberia_bundle('barberia-a') as bundle \gset
+select t_ok((:'bundle'::jsonb -> 'barberia' ->> 'reservas_habilitadas')::boolean, 'activa: A toma reservas');
+select t_ok(jsonb_array_length(:'bundle'::jsonb -> 'barberos') = 2 and jsonb_array_length(:'bundle'::jsonb -> 'servicios') = 4,
+            'la portada trae 2 barberos y 4 servicios en una llamada');
+select t_ok((:'bundle'::jsonb -> 'barberia' ->> 'color_principal') = '#AA3300', 'con sus colores');
+select t_ok((select count(*) from jsonb_array_elements(buscar_barberias('barber')) ) = 1, 'aparece en el buscador');
+
+\echo '--- 2. Seguridad'
+select t_err('select * from agenda', 'permission denied', 'anon no lee la agenda');
+select t_err('select * from customers', 'permission denied', 'anon no lee clientes');
+select t_err('select panel_dia(current_date)', 'permission denied', 'anon no usa el panel');
+select t_err('select _offer_next(null)', 'permission denied', 'anon no usa funciones internas');
+select t_err('select super_barberias()', 'permission denied', 'anon no usa el panel de la plataforma');
+
+\echo '--- 3. Disponibilidad por barbero'
+select t_ok((select count(*) from t_h(:S60, 2)) = 18, 'Barbero Uno: 18 horarios de 60 min (con descanso)');
+select t_ok((select count(*) from t_h(:S60, 2, :F2)) = 0, 'Barbero Dos no hace el servicio de 60');
+select t_ok((select count(*) from t_h(:S30, 2, :F2)) = 8, 'Barbero Dos: 8 horarios de 30 min a la mañana');
+select t_err(format('select horarios_disponibles(''barberia-a'', %L, null, %L)', :S30, t_d(2)), 'BARBERO_REQUERIDO',
+             'con dos barberos hay que elegir uno');
+select t_ok((select count(*) from t_h(:S60, 40)) = 0, 'no más allá del límite de días');
+
+\echo '--- 4. Reservas (día +2, Barbero Uno)'
+select reservar('barberia-a', :S60, :F1, t_at('10:00', 2), 'Lucas',   '5491100000001', null, null, true) ->> 'token' as tok_lucas \gset
+select reservar('barberia-a', :S60, :F1, t_at('11:00', 2), 'Martín',  '5491100000002', null, null, true) ->> 'token' as tok_martin \gset
+select reservar('barberia-a', :S60, :F1, t_at('12:00', 2), 'Facundo', '5491100000003', null, null, true) ->> 'token' as tok_facundo \gset
+select reservar('barberia-a', :S60, :F1, t_at('14:00', 2), 'Juan',    '5491100000004', null, null, true) ->> 'token' as tok_juan \gset
+select reservar('barberia-a', :S60, :F1, t_at('15:00', 2), 'Nicolás', '5491100000005', null, null, true) ->> 'token' as tok_nico \gset
+select reservar('barberia-a', :S30, :F2, t_at('10:00', 2), 'Pablo',   '5491100000009', null, null, true) ->> 'token' as tok_pablo \gset
+select t_ok(:'tok_pablo' is not null, 'a la misma hora, otro barbero sí puede atender');
+select t_ok((select barbero from mis_turnos(array[:'tok_facundo'])) = 'Barbero Uno', 'Mis turnos muestra con quién');
+select t_ok((select count(*) from mis_turnos(array['enlace-falso'])) = 0, 'un enlace falso no muestra nada');
+select t_err(format('select reservar(''barberia-a'', %L, %L, %L, ''Otro'', ''5491100000099'', null, null, true)', :S60, :F1, t_at('10:30', 2)),
+             'HORARIO_NO_DISPONIBLE', 'no se superponen turnos del mismo barbero');
+select t_err(format('select reservar(''barberia-a'', %L, %L, %L, ''Otro'', ''5491100000099'', null, null, true)', :S60, :F2, t_at('11:00', 2)),
+             'HORARIO_NO_DISPONIBLE', 'un barbero no toma un servicio que no hace');
+select t_err(format('select reservar(''barberia-a'', %L, %L, %L, ''Otro'', ''5491100000099'', null, null, false)', :S60, :F1, t_at('16:00', 2)),
+             'FALTA_CONSENTIMIENTO', 'hace falta aceptar el aviso de privacidad');
+
+\echo '--- 5. Seña'
+select reservar('barberia-a', :S6015, :F1, t_at('16:00', 3), 'Ana', '5491100000006', null, null, true) as res_ana \gset
+select t_ok((:'res_ana'::jsonb ->> 'link_sena') = 'https://mpago.la/prueba' and (:'res_ana'::jsonb ->> 'sena')::numeric = 300,
+            'el servicio con seña devuelve el link de Mercado Pago');
+select (:'res_ana'::jsonb ->> 'token') as tok_ana \gset
+select t_ok((select estado_sena from mis_turnos(array[:'tok_ana'])) = 'pending', 'la seña queda pendiente');
+:ADMIN
+select admin_marcar_sena((select id from agenda where customer_note is null and service_name = 'Servicio 60 + 15 extra'), true) is not null as x \gset
+:ANON
+select t_ok((select estado_sena from mis_turnos(array[:'tok_ana'])) = 'paid', 'el dueño la marca como recibida');
+select t_ok(not exists (select 1 from t_h(:S30, 3) h where h = t_at('17:00', 3)), '17:00 ocupado por el tiempo extra');
+
+\echo '--- 6. Lista de espera: Martín cancela → Facundo → cascada a Juan'
+select registrar_push(:'tok_facundo', 'https://push.example/facundo', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+select registrar_push(:'tok_juan', 'https://push.example/juan', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+select t_err(format('select preferencia_adelanto(%L, true)', :'tok_lucas'), 'NECESITA_NOTIFICACIONES', 'sin notificaciones no hay aviso de adelanto');
+select preferencia_adelanto(:'tok_facundo', true) is not null as x \gset
+select preferencia_adelanto(:'tok_juan', true) is not null as x \gset
+select cancelar_turno(:'tok_martin') is not null as x \gset
+:ROOT
+select t_ok((select count(*) from offers o join agenda a on a.id = o.appointment_id join customers c on c.id = a.customer_id
+             where c.name = 'Facundo' and o.status = 'sent' and lower(o.proposed_period) = t_at('11:00', 2)) = 1,
+            'la oferta de las 11:00 le llega sola a Facundo');
+select split_part(q.url, '/oferta/', 2) as tok_of_facundo from notification_queue q join customers c on c.id = q.customer_id
+ where c.name = 'Facundo' and q.kind = 'advance' \gset
+select t_ok((select url from notification_queue q join customers c on c.id = q.customer_id where c.name = 'Facundo' and q.kind = 'advance')
+            like '/#/barberia-a/oferta/%', 'el enlace sigue las rutas de la app');
+:ANON
+select t_ok(not exists (select 1 from t_h(:S30, 2) h where h = t_at('11:00', 2)), 'el hueco queda retenido');
+select t_ok(exists (select 1 from t_h(:S30, 2, :F2) h where h = t_at('11:00', 2)), 'la retención es sólo de ese barbero');
+select t_ok((responder_oferta(:'tok_of_facundo', true) ->> 'result') = 'aceptada', 'Facundo acepta');
+select t_ok((select inicio from mis_turnos(array[:'tok_facundo'])) = t_at('11:00', 2), 'Facundo pasó a las 11:00');
+:ROOT
+select t_ok((select count(*) from offers o join agenda a on a.id = o.appointment_id join customers c on c.id = a.customer_id
+             where c.name = 'Juan' and o.status = 'sent' and lower(o.proposed_period) = t_at('12:00', 2)) = 1,
+            'cascada: las 12:00 le llegan a Juan');
+:ANON
+select t_ok((responder_oferta_de_mi_turno(:'tok_juan', false) ->> 'result') = 'rechazada', 'Juan rechaza desde Mis turnos');
+:ROOT
+select t_ok((select status from freed_slots order by created_at desc limit 1) = 'exhausted', 'sin más candidatos con avisos, se cierra');
+:ANON
+select t_ok(exists (select 1 from t_h(:S60, 2) h where h = t_at('12:00', 2)), 'las 12:00 vuelven al público');
+
+\echo '--- 7. Propuesta, reprogramación y bloqueos'
+:ADMIN
+select admin_proponer_horario((select a.id from agenda a join customers c on c.id = a.customer_id where c.name = 'Lucas'),
+                              t_at('16:00', 2)) ->> 'token_oferta' as tok_prop \gset
+:ANON
+select t_ok((select inicio from mis_turnos(array[:'tok_lucas'])) = t_at('10:00', 2), 'mientras decide, Lucas sigue a las 10:00');
+select t_ok((responder_oferta(:'tok_prop', true) ->> 'result') = 'aceptada', 'Lucas acepta la propuesta');
+select t_ok((reprogramar_turno(:'tok_nico', t_at('17:00', 2)) ->> 'inicio')::timestamptz = t_at('17:00', 2), 'Nicolás cambia su horario solo');
+:ADMIN
+select t_err(format('select admin_bloquear(%L, %L, ''Imprevisto'')', t_at('13:30', 2), t_at('15:00', 2)),
+             'HAY_TURNOS_EN_CONFLICTO', 'bloquear sobre turnos avisa del conflicto');
+select t_ok(jsonb_array_length(admin_bloquear_resto_jornada(t_at('13:30', 2), 'Imprevisto', true) -> 'turnos_cancelados') = 3,
+            'bloquear el resto del día (toda la barbería) cancela 3 turnos');
+select t_ok((admin_bloquear_dias(t_d(5), t_d(7), 'Vacaciones', false, :F2) -> 'bloqueos' ->> 0) is not null,
+            'vacaciones sólo de Barbero Dos');
+:ANON
+select t_ok((select count(*) from t_h(:S30, 6, :F2)) = 0 and (select count(*) from t_h(:S30, 6)) > 0,
+            'durante sus vacaciones, Barbero Uno sigue atendiendo');
+
+\echo '--- 8. Panel del día y barbero con acceso propio'
+:ADMIN
+select panel_dia(t_d(2)) as dia \gset
+select t_ok(jsonb_array_length(:'dia'::jsonb -> 'barberos') = 2, 'el dueño ve las columnas de los dos barberos');
+select t_ok(exists (select 1 from jsonb_array_elements(:'dia'::jsonb -> 'items') i where i ->> 'cliente' = 'Pablo'), 'y todos los turnos del día');
+:ROOT
+insert into shop_members (shop_id, user_id, role) select shop_id, '00000000-0000-0000-0000-00000000d004', 'barber' from barbers where id = :F2;
+update barbers set user_id = '00000000-0000-0000-0000-00000000d004' where id = :F2;
+:BARB2
+select t_ok((mi_barberia() ->> 'rol') = 'barber', 'Barbero Dos entra con rol barbero');
+select t_ok(not exists (select 1 from agenda where barber_id <> :F2), 've sólo su agenda');
+select t_ok(jsonb_array_length(panel_dia(t_d(2)) -> 'barberos') = 1, 'su panel del día muestra sólo su columna');
+select t_err(format('select admin_crear_turno(%L, %L, %L, ''X Y'', ''5491100000077'')', :F2, :S30, t_at('12:00', 4)),
+             'NO_AUTORIZADO', 'no crea turnos (sólo el dueño)');
+update services set price = 1 where id = :S30;
+:ROOT
+select t_ok((select price from services where id = :S30) = 500, 'no cambia precios');
+
+\echo '--- 9. Fidelidad e historial'
+:ADMIN
+select admin_crear_turno(:F1, :S30, date_trunc('minute', now()) - interval '3 hours', 'Lucas', '5491100000001', null, true) ->> 'turno_id' as pasado \gset
+select admin_marcar_turno(:'pasado', 'completed') is not null as x \gset
+:ANON
+select t_ok((select cortes_realizados from mis_turnos(array[:'tok_lucas'])) = 1
+            and (select fidelidad_cada from mis_turnos(array[:'tok_lucas'])) = 10, 'Lucas lleva 1 de 10 cortes');
+
+\echo '--- 10. Bloquear y avisar (por barbero)'
+:ADMIN
+select admin_registrar_push('https://push.example/admin-a', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+:ANON
+select reservar('barberia-a', :S30, :F1, t_at('10:00', 3), 'Diego', '5491100000012', null, null, true) ->> 'token' as tok_diego \gset
+select reservar('barberia-a', :S30, :F2, t_at('10:00', 3), 'Eva',   '5491100000013', null, null, true) ->> 'token' as tok_eva \gset
+:ADMIN
+select t_ok((select count(*) from notification_queue where to_admin and title = 'Nueva reserva' and body like 'Diego · Servicio 30 con Barbero Uno%') = 1,
+            'al dueño le llega "Nueva reserva" con el barbero');
+select t_ok(jsonb_array_length(admin_cancelar_y_avisar(t_at('09:00', 3), t_at('13:00', 3), 'elegir_otro',
+              (select id from message_templates where title = 'Imprevisto'), null, null, false, :F1) -> 'afectados') = 1,
+            'avisar sólo a los clientes de Barbero Uno: vista previa con Diego');
+select admin_cancelar_y_avisar(t_at('09:00', 3), t_at('13:00', 3), 'elegir_otro',
+         (select id from message_templates where title = 'Problema de salud'), null, 'Salud', true, :F1) as res \gset
+select t_ok((:'res'::jsonb -> 'afectados' -> 0 ->> 'mensaje') like 'Hola Diego, ¿cómo estás? Por un problema de salud Barbero Uno no va a poder atenderte el % a las 10:00.%https://prueba.pages.dev/#/barberia-a/turno/%',
+            'mensaje personal con barbero y enlace');
+select substring(:'res'::jsonb -> 'afectados' -> 0 ->> 'mensaje' from '/turno/([0-9a-f]{64})') as tok_diego2 \gset
+:ANON
+select t_ok((select estado from mis_turnos(array[:'tok_eva'])) = 'confirmed', 'Eva (Barbero Dos) no se toca');
+select t_ok((reprogramar_turno(:'tok_diego2', t_at('15:00', 3)) ->> 'inicio')::timestamptz = t_at('15:00', 3), 'Diego elige otro horario');
+
+\echo '--- 11. Segunda barbería con un solo barbero: aislamiento'
+:ADMINB
+select registrar_barberia('barberia-b', 'Barbería B') is not null as x \gset
+update shops set slot_step_minutes = 30, booking_enabled = true, max_booking_days_ahead = 30;
+insert into services (id, name, price, duration_minutes) values (:SB, 'Corte B', 800, 60);
+insert into working_hours (barber_id, weekday, start_time, end_time) select (select id from barbers), d, time '09:00', time '20:00' from generate_series(0, 6) d;
+:SUPER
+select super_activar((select id from super_barberias() where slug = 'barberia-b'), t_d(10), 15000, 'Transferencia') is not null as x \gset
+:ANON
+select reservar('barberia-b', :SB, null, t_at('10:00', 8), 'Lucas', '5491100000001', null, null, true) ->> 'token' as tok_lucas_b \gset
+select t_ok(:'tok_lucas_b' is not null, 'con un solo barbero no hace falta elegirlo');
+select t_err(format('select reservar(''barberia-b'', %L, null, %L, ''X Y'', ''5491100000077'', null, null, true)', :S60, t_at('12:00', 8)),
+             'SERVICIO_NO_DISPONIBLE', 'no se reserva en B un servicio de A');
+select t_err(format('select reservar(''barberia-b'', %L, %L, %L, ''X Y'', ''5491100000077'', null, null, true)', :SB, :F1, t_at('12:00', 8)),
+             'BARBERO_NO_DISPONIBLE', 'ni con un barbero de A');
+:ADMINB
+select t_ok((select count(*) from agenda) = 1 and (select count(*) from customers) = 1, 'B ve sólo su turno y su cliente');
+select t_ok((select count(*) from barbers) = 1 and (select count(*) from shops) = 1, 'y sólo sus barberos y su barbería');
+:ROOT
+select (select a.id from agenda a join shops s on s.id = a.shop_id where s.slug = 'barberia-a' and a.kind = 'appointment' and a.status = 'confirmed' limit 1) as turno_a \gset
+select id as shop_a from shops where slug = 'barberia-a' \gset
+:ADMINB
+select t_err(format('select admin_cancelar_turno(%L)', :'turno_a'), 'TURNO_INEXISTENTE', 'B no cancela turnos de A');
+select t_err(format('select admin_bloquear(%L, %L, null, false, %L)', t_at('09:00', 9), t_at('10:00', 9), :F1), 'BARBERO_NO_DISPONIBLE',
+             'ni bloquea barberos de A');
+select t_err(format('insert into services (shop_id, name, price, duration_minutes) values (%L, ''Intruso'', 1, 30)', :'shop_a'),
+             'row-level security', 'B no crea servicios en A');
+select t_err('select super_activar(my_shop_id())', 'NO_AUTORIZADO', 'un dueño no usa funciones de la plataforma');
+
+\echo '--- 12. Vencimiento y suspensión'
+:ROOT
+update shops set paid_until = t_d(-1) where slug = 'barberia-b';
+:ANON
+select t_ok(not (barberia_bundle('barberia-b') -> 'barberia' ->> 'reservas_habilitadas')::boolean, 'B vencida deja de tomar reservas');
+select t_ok((select count(*) from mis_turnos(array[:'tok_lucas_b'])) = 1, 'sus clientes siguen viendo sus turnos');
+select t_ok((select count(*) from jsonb_array_elements(buscar_barberias('barber'))) = 1, 'y no aparece en el buscador');
+:SUPER
+select t_ok((super_activar((select id from super_barberias() where slug = 'barberia-b')) ->> 'vence')::date
+            = (t_d(0) + interval '1 month')::date - 1, 'al renovar, vence en un mes desde hoy');
+select super_suspender((select id from super_barberias() where slug = 'barberia-b')) is not null as x \gset
+:ANON
+select t_ok(not (barberia_bundle('barberia-b') -> 'barberia' ->> 'reservas_habilitadas')::boolean, 'suspendida no toma reservas');
+
+\echo '--- 13. Límite de días y estadísticas'
+:ADMIN
+update shops set max_booking_days_ahead = 5;
+:ANON
+select t_ok((select count(*) from t_h(:S30, 6)) = 0 and (select count(*) from t_h(:S30, 4)) > 0, 'con 5 días: +4 sí, +6 no');
+:ADMIN
+update shops set max_booking_days_ahead = 30;
+select t_ok(jsonb_array_length(admin_estadisticas(t_d(-1), t_d(30)) -> 'por_barbero') = 2, 'estadísticas por barbero');
+
+:ROOT
+\echo '--- Todas las pruebas de flujos pasaron'

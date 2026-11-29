@@ -1,0 +1,4 @@
+-- 30 clientes intentan reservar el MISMO horario con el MISMO barbero a la vez.
+\set n random(100000, 999999)
+set role anon;
+select reservar('barberia-a', '00000000-0000-0000-0000-000000000060', '00000000-0000-0000-0000-0000000000f1', t_at('10:00', 9), 'Concurrente', '54911' || :n, null, null, true);
