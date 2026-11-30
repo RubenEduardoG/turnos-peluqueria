@@ -1,8 +1,8 @@
-# Turnos para barberías
+# Turnos para negocios con agenda
 
-Plataforma de turnos online para barberías, armada con la misma forma de trabajo que Canchita: PWA sin build, Supabase con RLS y funciones *security definer*, migraciones numeradas, pruebas antes de cada versión y un zip para Cloudflare Pages.
+Plataforma de turnos online para cualquier negocio que trabaje con turnos (negocios, peluquerías, uñas, estética, masajes, consultorios, tatuadores y más), armada con la misma forma de trabajo que Canchita: PWA sin build, Supabase con RLS y funciones *security definer*, migraciones numeradas, pruebas antes de cada versión y un zip para Cloudflare Pages.
 
-Cada barbería se registra, la plataforma la activa por mes pago y obtiene su página `/#/<slug>` con su logo y sus colores, uno o más barberos y su panel. Los clientes reservan sin crear cuenta, eligen barbero, cambian su horario solos y pueden pedir que les avisen si se libera un turno antes.
+Cada negocio se registra, la plataforma la activa por mes pago y obtiene su página `/#/<slug>` con su logo y sus colores, uno o más profesionales y su panel. Los clientes reservan sin crear cuenta, eligen profesional, cambian su horario solos y pueden pedir que les avisen si se libera un turno antes.
 
 > **Estado:** etapa 0 terminada (base de datos). Próxima: etapa 1, la PWA en `web/`. La carpeta `demo/` es una maqueta navegable de las pantallas.
 
@@ -10,13 +10,13 @@ Cada barbería se registra, la plataforma la activa por mes pago y obtiene su p�
 
 ```
 sql/                         migraciones numeradas; se pegan EN ORDEN en el editor SQL de Supabase
-  001_esquema.sql            barberías, miembros, barberos, servicios, horarios, clientes, agenda…
-  002_nucleo.sql             roles (is_member / is_owner), disponibilidad por barbero, formatos
+  001_esquema.sql            negocios, miembros, profesionales, servicios, horarios, clientes, agenda…
+  002_nucleo.sql             roles (is_member / is_owner), disponibilidad por profesional, formatos
   003_lista_espera.sql       horarios liberados, ofertas, cascada, vencimientos
-  004_storage.sql            bucket `barberias` (logos, fotos, galería)      ← se prueba en Supabase
-  005_funciones_cliente.sql  barberia_bundle, reservar, mis turnos, ofertas
+  004_storage.sql            bucket `negocios` (logos, fotos, galería)      ← se prueba en Supabase
+  005_funciones_cliente.sql  negocio_bundle, reservar, mis turnos, ofertas
   006_funciones_panel.sql    registro, panel del día, turnos, bloqueos, bloquear y avisar, seña, estadísticas
-  007_plataforma.sql         tu panel: barberías, activar, renovar, suspender
+  007_plataforma.sql         tu panel: negocios, activar, renovar, suspender
   008_seguridad.sql          RLS y permisos
   009_tareas_programadas.sql pg_cron                                        ← se prueba en Supabase
 test/
@@ -27,31 +27,35 @@ test/
 demo/                        maqueta navegable (datos de ejemplo)
 ```
 
+## Rubros
+
+Cada negocio elige su rubro al registrarse (`barberia`, `peluqueria`, `unas`, `estetica`, `cejas_pestanas`, `masajes`, `spa`, `depilacion`, `maquillaje`, `tatuajes`, `salud`, `psicologia`, `nutricion`, `kinesiologia`, `entrenamiento`, `clases`, `mascotas`, `otro`). El rubro define cómo se llama a quien atiende (`staff_label`: Barbero, Masajista, Manicura…), que el dueño puede cambiar. Todo lo demás funciona igual para cualquier rubro.
+
 ## Roles (igual que Canchita)
 
 | Quién | Cómo | Puede |
 | --- | --- | --- |
 | Público | sin cuenta | Sólo funciones públicas: portada, horarios libres, reservar, sus turnos con su enlace. Nunca ve teléfonos |
-| Barbero | `shop_members.role = 'barber'` y `barbers.user_id` | Ve su agenda y su caja, marca vino/faltó en sus turnos |
-| Dueño | `shop_members.role = 'owner'` | Todo lo de su barbería |
-| Plataforma | `platform_admins` | `is_member` / `is_owner` le dan acceso a todo; activa y suspende barberías |
+| Profesional | `shop_members.role = 'professional'` y `professionals.user_id` | Ve su agenda y su caja, marca vino/faltó en sus turnos |
+| Dueño | `shop_members.role = 'owner'` | Todo lo de su negocio |
+| Plataforma | `platform_admins` | `is_member` / `is_owner` le dan acceso a todo; activa y suspende negocios |
 
-Funciones de permisos: `is_platform_admin()`, `is_member(shop)`, `is_owner(shop)`, `my_shop_id()`, `my_barber_id()`. Las barberías se crean sólo con `registrar_barberia`.
+Funciones de permisos: `is_platform_admin()`, `is_member(shop)`, `is_owner(shop)`, `my_shop_id()`, `my_professional_id()`. Las negocios se crean sólo con `registrar_negocio`.
 
 ## Cero turnos superpuestos
 
 ```sql
-exclude using gist (barber_id with =, occupied with &&)
+exclude using gist (professional_id with =, occupied with &&)
   where (status in ('pending','confirmed','completed','no_show','active'))
 ```
 
-Turnos, bloqueos, vacaciones y retenciones viven en `agenda`. Dos barberos pueden atender a la misma hora; un barbero nunca tiene dos cosas a la vez. Probado con 30 reservas simultáneas: entra 1.
+Turnos, bloqueos, vacaciones y retenciones viven en `agenda`. Dos profesionales pueden atender a la misma hora; un profesional nunca tiene dos cosas a la vez. Probado con 30 reservas simultáneas: entra 1.
 
 ## Instalación en Supabase
 
 1. Extensiones: `btree_gist` y `pg_cron` (Integrations → Cron).
 2. Pegar `sql/001` … `sql/009` en orden en el editor SQL.
-3. Auth con email y contraseña. El correo que trae Supabase sólo sirve para pruebas: desactivar "Confirm email" (cada barbería igual queda pendiente hasta que la actives) o configurar un SMTP propio, que además hace falta para "olvidé mi contraseña".
+3. Auth con email y contraseña. El correo que trae Supabase sólo sirve para pruebas: desactivar "Confirm email" (cada negocio igual queda pendiente hasta que la actives) o configurar un SMTP propio, que además hace falta para "olvidé mi contraseña".
 4. Tu usuario: `insert into platform_admins (user_id) values ('<tu id>');`
 5. Dirección de la app: `update platform_settings set app_url = 'https://tu-dominio';`
 6. Site URL y Redirect URLs de Auth con el dominio, como en Canchita.
@@ -62,15 +66,15 @@ Turnos, bloqueos, vacaciones y retenciones viven en `agenda`. Dos barberos puede
 bash test/correr_pruebas.sh        # con PGHOST/PGPORT/PGUSER si hace falta
 ```
 
-Cubre registro, aprobación, vencimiento y suspensión; seguridad de anon; disponibilidad y servicios por barbero; reservas, seña y fidelidad; lista de espera con cascada; propuesta, reprogramación, bloqueos de un barbero o de toda la barbería y vacaciones; panel del día para dueño y para barbero; bloquear y avisar; aislamiento entre barberías; límite de días; estadísticas por barbero; concurrencia.
+Cubre registro, aprobación, vencimiento y suspensión; seguridad de anon; disponibilidad y servicios por profesional; reservas, seña y fidelidad; lista de espera con cascada; propuesta, reprogramación, bloqueos de un profesional o de toda el negocio y vacaciones; panel del día para dueño y para profesional; bloquear y avisar; aislamiento entre negocios; límite de días; estadísticas por profesional; concurrencia.
 
 ## Códigos de error
 
 | Código | Qué mostrar |
 | --- | --- |
-| `BARBERIA_INEXISTENTE` | Esa barbería no existe |
-| `RESERVAS_DESHABILITADAS` | Esta barbería no está tomando turnos online por el momento |
-| `BARBERO_REQUERIDO` · `BARBERO_NO_DISPONIBLE` | Elegí un barbero |
+| `NEGOCIO_INEXISTENTE` | Esa negocio no existe |
+| `RESERVAS_DESHABILITADAS` | Esta negocio no está tomando turnos online por el momento |
+| `PROFESIONAL_REQUERIDO` · `PROFESIONAL_NO_DISPONIBLE` | Elegí un profesional |
 | `HORARIO_NO_DISPONIBLE` | Ese horario ya no está disponible, elegí otro |
 | `FALTA_CONSENTIMIENTO` · `NOMBRE_INVALIDO` · `TELEFONO_INVALIDO` · `EMAIL_INVALIDO` · `NOTA_DEMASIADO_LARGA` | Revisá el dato |
 | `SERVICIO_NO_DISPONIBLE` | El servicio no está disponible |
@@ -80,7 +84,7 @@ Cubre registro, aprobación, vencimiento y suspensión; seguridad de anon; dispo
 | `FUERA_DE_PLAZO_CANCELACION` · `FUERA_DE_PLAZO_REPROGRAMACION` | Fuera de plazo: escribinos por WhatsApp |
 | `NECESITA_NOTIFICACIONES` | Para recibir avisos de adelanto, activá las notificaciones |
 | `OFERTA_NO_DISPONIBLE` · `OFERTA_VENCIDA` | La oferta ya no está disponible |
-| `YA_TENES_BARBERIA` · `DIRECCION_INVALIDA` · `DIRECCION_EN_USO` · `DIRECCION_RESERVADA` | (registro) Elegí otra dirección |
+| `YA_TENES_NEGOCIO` · `DIRECCION_INVALIDA` · `DIRECCION_EN_USO` · `DIRECCION_RESERVADA` | (registro) Elegí otra dirección |
 | `HORARIO_OCUPADO` · `FUERA_DE_HORARIO` · `HORARIO_MUY_CERCANO` · `HAY_TURNOS_EN_CONFLICTO` · `RANGO_INVALIDO` · `RANGO_SUPERPUESTO` · `OPCION_INVALIDA` · `PLANTILLA_INVALIDA` · `FALTA_DIRECCION_APP` · `ESTADO_INVALIDO` · `TURNO_AUN_NO_EMPEZO` · `TURNO_INEXISTENTE` · `SIN_SENA` | (panel) |
 | `NO_AUTORIZADO` · `FECHA_INVALIDA` | (panel / plataforma) |
 

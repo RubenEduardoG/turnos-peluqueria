@@ -4,7 +4,7 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- Barberías
+-- Negocios
 -- ---------------------------------------------------------------------
 create function public._shop(p_shop_id uuid) returns public.shops
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -17,9 +17,28 @@ declare
   s public.shops;
 begin
   select * into s from shops where slug = lower(btrim(coalesce(p_slug, '')));
-  if not found then raise exception 'BARBERIA_INEXISTENTE'; end if;
+  if not found then raise exception 'NEGOCIO_INEXISTENTE'; end if;
   return s;
 end $$;
+
+-- Cómo se llama a quien atiende, según el rubro (el dueño lo puede cambiar)
+create function public._rubro_label(p_rubro text) returns text
+language sql immutable set search_path = public, pg_temp as $$
+  select case p_rubro
+    when 'barberia'       then 'Barbero'
+    when 'peluqueria'     then 'Estilista'
+    when 'unas'           then 'Manicura'
+    when 'estetica'       then 'Esteticista'
+    when 'cejas_pestanas' then 'Especialista'
+    when 'masajes'        then 'Masajista'
+    when 'spa'            then 'Terapeuta'
+    when 'maquillaje'     then 'Maquillador'
+    when 'tatuajes'       then 'Tatuador'
+    when 'entrenamiento'  then 'Entrenador'
+    when 'clases'         then 'Profe'
+    else 'Profesional'
+  end
+$$;
 
 -- Aprobada y al día con el pago
 create function public._shop_active(s public.shops) returns boolean
@@ -41,33 +60,33 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from platform_admins where user_id = auth.uid())
 $$;
 
--- Admin de la plataforma, o miembro de la barbería con cualquier rol
+-- Admin de la plataforma, o miembro de el negocio con cualquier rol
 create function public.is_member(p_shop_id uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select public.is_platform_admin()
       or exists (select 1 from shop_members where shop_id = p_shop_id and user_id = auth.uid())
 $$;
 
--- Admin de la plataforma, o dueño de la barbería
+-- Admin de la plataforma, o dueño de el negocio
 create function public.is_owner(p_shop_id uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select public.is_platform_admin()
       or exists (select 1 from shop_members where shop_id = p_shop_id and user_id = auth.uid() and role = 'owner')
 $$;
 
--- Barbería del usuario logueado (una persona pertenece a una barbería)
+-- Negocio del usuario logueado (una persona pertenece a un negocio)
 create function public.my_shop_id() returns uuid
 language sql stable security definer set search_path = public, pg_temp as $$
   select shop_id from shop_members where user_id = auth.uid()
 $$;
 
--- Barbero del usuario logueado (si es barbero con acceso al panel)
-create function public.my_barber_id() returns uuid
+-- Profesional del usuario logueado (si es profesional con acceso al panel)
+create function public.my_professional_id() returns uuid
 language sql stable security definer set search_path = public, pg_temp as $$
-  select id from barbers where user_id = auth.uid()
+  select id from professionals where user_id = auth.uid()
 $$;
 
--- Barbería del dueño logueado, o corta con NO_AUTORIZADO
+-- Negocio del dueño logueado, o corta con NO_AUTORIZADO
 create function public._require_owner() returns public.shops
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -116,50 +135,50 @@ language sql immutable set search_path = public, pg_temp as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- Disponibilidad por barbero
+-- Disponibilidad por profesional
 -- ---------------------------------------------------------------------
--- ¿El barbero hace el servicio? (sin filas en barber_services = hace todos)
-create function public._barber_does(p_barber_id uuid, p_service_id uuid) returns boolean
+-- ¿El profesional hace el servicio? (sin filas en professional_services = hace todos)
+create function public._professional_does(p_professional_id uuid, p_service_id uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
-  select not exists (select 1 from barber_services where barber_id = p_barber_id)
-      or exists (select 1 from barber_services where barber_id = p_barber_id and service_id = p_service_id)
+  select not exists (select 1 from professional_services where professional_id = p_professional_id)
+      or exists (select 1 from professional_services where professional_id = p_professional_id and service_id = p_service_id)
 $$;
 
-create function public._within_hours(p_barber_id uuid, p_period tstzrange) returns boolean
+create function public._within_hours(p_professional_id uuid, p_period tstzrange) returns boolean
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
-  v_tz    text := (select s.timezone from barbers b join shops s on s.id = b.shop_id where b.id = p_barber_id);
+  v_tz    text := (select s.timezone from professionals b join shops s on s.id = b.shop_id where b.id = p_professional_id);
   v_start timestamp := lower(p_period) at time zone v_tz;
   v_end   timestamp := upper(p_period) at time zone v_tz;
 begin
   return exists (
     select 1 from working_hours wh
-    where wh.barber_id = p_barber_id
+    where wh.professional_id = p_professional_id
       and wh.weekday = extract(dow from v_start)
       and v_start >= v_start::date + wh.start_time
       and v_end   <= v_start::date + wh.end_time
   );
 end $$;
 
-create function public._overlaps(p_barber_id uuid, p_occupied tstzrange, p_exclude uuid default null) returns boolean
+create function public._overlaps(p_professional_id uuid, p_occupied tstzrange, p_exclude uuid default null) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
     select 1 from agenda a
-    where a.barber_id = p_barber_id
+    where a.professional_id = p_professional_id
       and a.occupied && p_occupied
       and public._is_active_status(a.status)
       and a.id is distinct from p_exclude
   )
 $$;
 
--- Horas de inicio libres para un servicio con un barbero en un día local.
+-- Horas de inicio libres para un servicio con un profesional en un día local.
 create function public._horarios(
-  p_service_id uuid, p_barber_id uuid, p_date date, p_exclude uuid default null, p_apply_rules boolean default true
+  p_service_id uuid, p_professional_id uuid, p_date date, p_exclude uuid default null, p_apply_rules boolean default true
 ) returns setof timestamptz
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   svc     public.services;
-  b       public.barbers;
+  b       public.professionals;
   s       public.shops;
   wh      record;
   v_today date;
@@ -172,8 +191,8 @@ declare
 begin
   select * into svc from services where id = p_service_id and active;
   if not found then return; end if;
-  select * into b from barbers where id = p_barber_id and shop_id = svc.shop_id and active;
-  if not found or not public._barber_does(b.id, svc.id) then return; end if;
+  select * into b from professionals where id = p_professional_id and shop_id = svc.shop_id and active;
+  if not found or not public._professional_does(b.id, svc.id) then return; end if;
   s := public._shop(svc.shop_id);
 
   v_today := (now() at time zone s.timezone)::date;
@@ -189,7 +208,7 @@ begin
 
   for wh in
     select start_time, end_time from working_hours
-    where barber_id = b.id and weekday = extract(dow from p_date) order by start_time
+    where professional_id = b.id and weekday = extract(dow from p_date) order by start_time
   loop
     t       := (p_date + wh.start_time) at time zone s.timezone;
     v_close := (p_date + wh.end_time)   at time zone s.timezone;
@@ -203,11 +222,11 @@ begin
   end loop;
 end $$;
 
--- Barbero a usar cuando el cliente no eligió: sólo si la barbería tiene uno activo
-create function public._default_barber(p_shop_id uuid) returns uuid
+-- Profesional a usar cuando el cliente no eligió: sólo si el negocio tiene uno activo
+create function public._default_professional(p_shop_id uuid) returns uuid
 language sql stable security definer set search_path = public, pg_temp as $$
   select case when count(*) = 1 then min(id::text)::uuid end
-  from barbers where shop_id = p_shop_id and active
+  from professionals where shop_id = p_shop_id and active
 $$;
 
 -- ---------------------------------------------------------------------
@@ -255,8 +274,8 @@ end $$;
 create function public._whatsapp_info(p_appointment_id uuid) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object('turno_id', a.id, 'nombre', c.name, 'telefono', c.phone,
-                            'servicio', a.service_name, 'barbero', b.name, 'inicio', lower(a.period))
-  from agenda a join customers c on c.id = a.customer_id join barbers b on b.id = a.barber_id
+                            'servicio', a.service_name, 'profesional', b.name, 'inicio', lower(a.period))
+  from agenda a join customers c on c.id = a.customer_id join professionals b on b.id = a.professional_id
   where a.id = p_appointment_id
 $$;
 
@@ -268,11 +287,11 @@ language sql stable security definer set search_path = public, pg_temp as $$
              '{dia}',      public._fmt_dia(lower(a.period), s.timezone)),
              '{hora}',     public._fmt_hora(lower(a.period), s.timezone)),
              '{servicio}', a.service_name),
-             '{barbero}',  b.name),
+             '{profesional}',  b.name),
              '{negocio}',  s.business_name),
              '{enlace}',   coalesce(p_enlace, '')))
   from agenda a join customers c on c.id = a.customer_id join shops s on s.id = a.shop_id
-       join barbers b on b.id = a.barber_id
+       join professionals b on b.id = a.professional_id
   where a.id = p_appointment_id
 $$;
 
@@ -287,7 +306,7 @@ declare
 begin
   if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
     execute 'select realtime.send($1, $2, $3, $4)'
-      using jsonb_build_object('fecha', (lower(v_row.period) at time zone s.timezone)::date, 'barbero', v_row.barber_id),
+      using jsonb_build_object('fecha', (lower(v_row.period) at time zone s.timezone)::date, 'profesional', v_row.professional_id),
             'cambio', 'disponibilidad:' || s.slug, false;
   end if;
   return null;
@@ -301,7 +320,7 @@ declare
   v_actor  text := coalesce(nullif(current_setting('app.actor', true), ''), 'system');
   v_tz     text;
   v_name   text;
-  v_barber text;
+  v_professional text;
   v_title  text;
   v_body   text;
 begin
@@ -310,15 +329,15 @@ begin
 
   v_tz := (public._shop(new.shop_id)).timezone;
   select name into v_name from customers where id = new.customer_id;
-  select name into v_barber from barbers where id = new.barber_id;
+  select name into v_professional from professionals where id = new.professional_id;
 
   if tg_op = 'INSERT' then
     v_title := 'Nueva reserva';
-    v_body  := format('%s · %s con %s · %s %s', v_name, new.service_name, v_barber,
+    v_body  := format('%s · %s con %s · %s %s', v_name, new.service_name, v_professional,
                       public._fmt_dia(lower(new.period), v_tz), public._fmt_hora(lower(new.period), v_tz));
   elsif new.status = 'cancelled_by_customer' and old.status <> new.status then
     v_title := 'Turno cancelado';
-    v_body  := format('%s canceló su turno con %s del %s a las %s', v_name, v_barber,
+    v_body  := format('%s canceló su turno con %s del %s a las %s', v_name, v_professional,
                       public._fmt_dia(lower(new.period), v_tz), public._fmt_hora(lower(new.period), v_tz));
   elsif new.period is distinct from old.period then
     v_title := 'Turno cambiado';

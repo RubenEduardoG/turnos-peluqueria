@@ -1,14 +1,14 @@
 -- =====================================================================
--- 001 · Esquema — plataforma de turnos para barberías
+-- 001 · Esquema — plataforma de turnos para negocios
 --
--- Cada barbería (`shops`) tiene su dirección (/#/<slug>), su logo y sus
--- colores, uno o más barberos, servicios, clientes y agenda. Todo lleva
+-- Cada negocio (`shops`) tiene su dirección (/#/<slug>), su logo y sus
+-- colores, uno o más profesionales, servicios, clientes y agenda. Todo lleva
 -- shop_id y RLS. Los miembros del panel (`shop_members`) tienen rol
--- owner o barber, como tournament_members en Canchita.
+-- owner o professional, como tournament_members en Canchita.
 --
 -- Regla central: todo lo que ocupa tiempo (turnos, bloqueos, vacaciones y
 -- retenciones de la lista de espera) vive en `agenda`, y una restricción
--- de exclusión impide que dos filas activas DEL MISMO BARBERO se superpongan.
+-- de exclusión impide que dos filas activas DEL MISMO PROFESIONAL se superpongan.
 -- =====================================================================
 
 set search_path = public, extensions;
@@ -26,11 +26,11 @@ create table public.platform_settings (
   id      boolean primary key default true check (id),
   app_url text check (app_url is null or app_url ~ '^https://[^\s]+[^/]$')
 );
-comment on column public.platform_settings.app_url is 'Dirección base de la app, sin barra final. Cada barbería queda en app_url/#/<slug>.';
+comment on column public.platform_settings.app_url is 'Dirección base de la app, sin barra final. Cada negocio queda en app_url/#/<slug>.';
 insert into public.platform_settings default values;
 
 -- ---------------------------------------------------------------------
--- Barberías
+-- Negocios
 -- ---------------------------------------------------------------------
 create table public.shops (
   id                              uuid primary key default gen_random_uuid(),
@@ -40,6 +40,11 @@ create table public.shops (
                                   check (status in ('pending', 'active', 'suspended')),
   paid_until                      date,
   business_name                   text not null check (length(btrim(business_name)) between 2 and 80),
+  business_type                   text not null default 'otro' check (business_type in (
+                                    'barberia', 'peluqueria', 'unas', 'estetica', 'cejas_pestanas', 'masajes', 'spa',
+                                    'depilacion', 'maquillaje', 'tatuajes', 'salud', 'psicologia', 'nutricion',
+                                    'kinesiologia', 'entrenamiento', 'clases', 'mascotas', 'otro')),
+  staff_label                     text not null default 'Profesional' check (length(btrim(staff_label)) between 2 and 30),
   whatsapp_phone                  text check (whatsapp_phone is null or whatsapp_phone ~ '^[0-9]{8,15}$'),
   address                         text check (address is null or length(address) <= 200),
   about                           text check (about is null or length(about) <= 600),
@@ -68,6 +73,8 @@ create table public.shops (
   created_at                      timestamptz not null default now(),
   updated_at                      timestamptz not null default now()
 );
+comment on column public.shops.business_type is 'Rubro del negocio. Define textos por defecto (por ejemplo, cómo se llama a quien atiende).';
+comment on column public.shops.staff_label is 'Cómo se llama a quien atiende en este negocio: Barbero, Masajista, Manicura… Editable por el dueño.';
 comment on table public.shops is 'status: pending (registrada, falta aprobar) · active · suspended. paid_until: vencimiento del mes pago.';
 
 create function public._shops_validate() returns trigger
@@ -88,24 +95,24 @@ end $$;
 create trigger shops_validate before insert or update on public.shops
   for each row execute function public._shops_validate();
 
--- Quién entra al panel de cada barbería (una persona, una barbería)
+-- Quién entra al panel de cada negocio (una persona, un negocio)
 create table public.shop_members (
   shop_id    uuid not null references public.shops(id) on delete cascade,
   user_id    uuid not null unique references auth.users(id) on delete cascade,
-  role       text not null default 'barber' check (role in ('owner', 'barber')),
+  role       text not null default 'professional' check (role in ('owner', 'professional')),
   created_at timestamptz not null default now(),
   primary key (shop_id, user_id)
 );
 
 -- ---------------------------------------------------------------------
--- Barberos, servicios y horarios
+-- Profesionales, servicios y horarios
 -- ---------------------------------------------------------------------
-create table public.barbers (
+create table public.professionals (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
   name       text not null check (length(btrim(name)) between 1 and 60),
   photo_path text check (photo_path is null or length(photo_path) <= 300),
-  user_id    uuid unique references auth.users(id) on delete set null,   -- si el barbero entra al panel
+  user_id    uuid unique references auth.users(id) on delete set null,   -- si el profesional entra al panel
   active     boolean not null default true,
   sort_order int not null default 0,
   created_at timestamptz not null default now(),
@@ -128,28 +135,28 @@ create table public.services (
   unique (shop_id, id)
 );
 
--- Qué barbero hace qué servicio. Un barbero sin filas acá hace todos.
-create table public.barber_services (
+-- Qué profesional hace qué servicio. Un profesional sin filas acá hace todos.
+create table public.professional_services (
   shop_id    uuid not null references public.shops(id) on delete cascade,
-  barber_id  uuid not null,
+  professional_id  uuid not null,
   service_id uuid not null,
-  primary key (barber_id, service_id),
-  foreign key (shop_id, barber_id)  references public.barbers  (shop_id, id) on delete cascade,
+  primary key (professional_id, service_id),
+  foreign key (shop_id, professional_id)  references public.professionals  (shop_id, id) on delete cascade,
   foreign key (shop_id, service_id) references public.services (shop_id, id) on delete cascade
 );
 
--- Horario semanal de cada barbero. Día sin franjas = franco. Varias franjas = descansos.
+-- Horario semanal de cada profesional. Día sin franjas = franco. Varias franjas = descansos.
 create table public.working_hours (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
-  barber_id  uuid not null,
+  professional_id  uuid not null,
   weekday    smallint not null check (weekday between 0 and 6),   -- 0 = domingo
   start_time time not null,
   end_time   time not null,
   check (start_time < end_time),
-  foreign key (shop_id, barber_id) references public.barbers (shop_id, id) on delete cascade
+  foreign key (shop_id, professional_id) references public.professionals (shop_id, id) on delete cascade
 );
-create index working_hours_barber_idx on public.working_hours (barber_id, weekday);
+create index working_hours_professional_idx on public.working_hours (professional_id, weekday);
 
 -- ---------------------------------------------------------------------
 -- Clientes (privados: nunca se muestran al público)
@@ -173,7 +180,7 @@ create table public.customers (
 create table public.agenda (
   id                uuid primary key default gen_random_uuid(),
   shop_id           uuid not null references public.shops(id) on delete cascade,
-  barber_id         uuid not null,
+  professional_id         uuid not null,
   kind              text not null check (kind in ('appointment', 'block', 'hold')),
   status            text not null,
   period            tstzrange not null,
@@ -198,7 +205,7 @@ create table public.agenda (
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
 
-  foreign key (shop_id, barber_id)   references public.barbers   (shop_id, id) on delete restrict,
+  foreign key (shop_id, professional_id)   references public.professionals   (shop_id, id) on delete restrict,
   foreign key (shop_id, customer_id) references public.customers (shop_id, id) on delete restrict,
   foreign key (shop_id, service_id)  references public.services  (shop_id, id) on delete restrict,
   constraint agenda_period_valid check (
@@ -218,12 +225,12 @@ create table public.agenda (
   ),
   constraint agenda_hold_expiry check (kind <> 'hold' or hold_expires_at is not null),
 
-  -- LA regla: un barbero nunca tiene dos cosas activas a la vez.
-  constraint agenda_no_overlap exclude using gist (barber_id with =, occupied with &&)
+  -- LA regla: un profesional nunca tiene dos cosas activas a la vez.
+  constraint agenda_no_overlap exclude using gist (professional_id with =, occupied with &&)
     where (status in ('pending', 'confirmed', 'completed', 'no_show', 'active'))
 );
 create index agenda_shop_lower_idx   on public.agenda (shop_id, lower(period));
-create index agenda_barber_lower_idx on public.agenda (barber_id, lower(period));
+create index agenda_professional_lower_idx on public.agenda (professional_id, lower(period));
 create index agenda_customer_idx     on public.agenda (customer_id);
 
 create function public._agenda_compute() returns trigger
@@ -243,7 +250,7 @@ create trigger agenda_compute before insert or update of period, buffer_minutes,
 create table public.freed_slots (
   id                    uuid primary key default gen_random_uuid(),
   shop_id               uuid not null references public.shops(id) on delete cascade,
-  barber_id             uuid not null references public.barbers(id) on delete cascade,
+  professional_id             uuid not null references public.professionals(id) on delete cascade,
   start_at              timestamptz not null,
   local_day             date not null,
   origin_appointment_id uuid references public.agenda(id) on delete set null,
@@ -320,7 +327,7 @@ create table public.notification_queue (
 );
 create index notification_queue_pending_idx on public.notification_queue (created_at) where sent_at is null;
 
--- Mensajes para cancelaciones. Variables: {nombre} {dia} {hora} {servicio} {barbero} {negocio} {enlace}
+-- Mensajes para cancelaciones. Variables: {nombre} {dia} {hora} {servicio} {profesional} {negocio} {enlace}
 create table public.message_templates (
   id         uuid primary key default gen_random_uuid(),
   shop_id    uuid not null references public.shops(id) on delete cascade,
@@ -337,7 +344,7 @@ create index message_templates_shop_idx on public.message_templates (shop_id);
 create table public.payments (
   id             uuid primary key default gen_random_uuid(),
   shop_id        uuid not null references public.shops(id) on delete cascade,
-  barber_id      uuid references public.barbers(id) on delete set null,
+  professional_id      uuid references public.professionals(id) on delete set null,
   appointment_id uuid references public.agenda(id) on delete set null,
   amount         numeric(12, 2) not null check (amount > 0),
   method         text not null check (length(btrim(method)) between 1 and 40),
@@ -385,16 +392,16 @@ begin
   if tg_op = 'INSERT' then
     insert into events (shop_id, agenda_id, actor, action, detail)
     values (new.shop_id, new.id, v_actor, 'created',
-            jsonb_build_object('kind', new.kind, 'status', new.status, 'barber_id', new.barber_id,
+            jsonb_build_object('kind', new.kind, 'status', new.status, 'professional_id', new.professional_id,
                                'start', lower(new.period), 'end', upper(new.period)));
   elsif new.status is distinct from old.status or new.period is distinct from old.period
-        or new.barber_id is distinct from old.barber_id then
+        or new.professional_id is distinct from old.professional_id then
     insert into events (shop_id, agenda_id, actor, action, detail)
     values (new.shop_id, new.id, v_actor,
             case when new.status is distinct from old.status then 'status_changed' else 'moved' end,
             jsonb_build_object('kind', new.kind, 'from_status', old.status, 'to_status', new.status,
                                'from_start', lower(old.period), 'to_start', lower(new.period),
-                               'from_barber', old.barber_id, 'to_barber', new.barber_id));
+                               'from_professional', old.professional_id, 'to_professional', new.professional_id));
   end if;
   return null;
 end $$;

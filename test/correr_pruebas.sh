@@ -19,7 +19,7 @@ for f in sql/*.sql; do
 done
 $P -d "$DB" -f test/pruebas.sql
 
-echo '--- Concurrencia: 30 reservas simultáneas con el mismo barbero y horario'
+echo '--- Concurrencia: 30 reservas simultáneas con el mismo profesional y horario'
 pgbench -n -c 30 -j 30 -t 1 -f test/concurrencia.pgbench "$DB" >/tmp/pgbench.log 2>&1 || true
-N=$(psql -tA -d "$DB" -c "select count(*) from agenda where kind = 'appointment' and lower(period) = t_at('10:00', 9) and barber_id = '00000000-0000-0000-0000-0000000000f1'")
+N=$(psql -tA -d "$DB" -c "select count(*) from agenda where kind = 'appointment' and lower(period) = t_at('10:00', 9) and professional_id = '00000000-0000-0000-0000-0000000000f1'")
 if [ "$N" = "1" ]; then echo "OK  exactamente 1 de 30 reservas simultáneas quedó registrada"; else echo "FALLO: quedaron $N"; cat /tmp/pgbench.log; exit 1; fi

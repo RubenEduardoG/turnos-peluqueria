@@ -1,9 +1,9 @@
 -- =====================================================================
--- 003 · Lista de espera inteligente (por barbero)
+-- 003 · Lista de espera inteligente (por profesional)
 --
---   1. Se libera un horario de un barbero (cancelación o cambio del
+--   1. Se libera un horario de un profesional (cancelación o cambio del
 --      cliente, cliente que adelanta, o el dueño lo pide).
---   2. Se busca el turno más cercano del MISMO barbero y el MISMO día,
+--   2. Se busca el turno más cercano del MISMO profesional y el MISMO día,
 --      posterior al hueco, que pidió "avisarme si se libera antes" y tiene
 --      notificaciones, cuyo servicio entre en el hueco.
 --   3. El hueco queda RETENIDO mientras se espera la respuesta.
@@ -77,7 +77,7 @@ begin
 
   for cand in
     select a.* from agenda a
-    where a.barber_id = fs.barber_id
+    where a.professional_id = fs.professional_id
       and a.kind = 'appointment'
       and a.status in ('pending', 'confirmed')
       and a.wants_earlier
@@ -91,12 +91,12 @@ begin
   loop
     v_new_period := tstzrange(fs.start_at, fs.start_at + make_interval(mins => cand.duration_minutes), '[)');
     v_new_occ    := tstzrange(fs.start_at, upper(v_new_period) + make_interval(mins => cand.buffer_minutes), '[)');
-    continue when not public._within_hours(fs.barber_id, v_new_period);
-    continue when public._overlaps(fs.barber_id, v_new_occ, cand.id);
+    continue when not public._within_hours(fs.professional_id, v_new_period);
+    continue when public._overlaps(fs.professional_id, v_new_occ, cand.id);
 
     begin
-      insert into agenda (shop_id, barber_id, kind, status, period, hold_expires_at, reason)
-      values (s.id, fs.barber_id, 'hold', 'active',
+      insert into agenda (shop_id, professional_id, kind, status, period, hold_expires_at, reason)
+      values (s.id, fs.professional_id, 'hold', 'active',
               tstzrange(fs.start_at, least(upper(v_new_occ), lower(cand.occupied)), '[)'),
               v_deadline, 'Oferta de adelanto')
       returning id into v_hold_id;
@@ -119,17 +119,17 @@ begin
   return null;
 end $$;
 
-create function public._on_slot_freed(p_barber_id uuid, p_start timestamptz, p_origin uuid) returns uuid
+create function public._on_slot_freed(p_professional_id uuid, p_start timestamptz, p_origin uuid) returns uuid
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
-  b    public.barbers;
+  b    public.professionals;
   s    public.shops;
   v_id uuid;
 begin
-  select * into b from barbers where id = p_barber_id;
+  select * into b from professionals where id = p_professional_id;
   s := public._shop(b.shop_id);
   if s.offers_mode = 'off' or p_start <= now() then return null; end if;
-  insert into freed_slots (shop_id, barber_id, start_at, local_day, origin_appointment_id)
+  insert into freed_slots (shop_id, professional_id, start_at, local_day, origin_appointment_id)
   values (s.id, b.id, p_start, (p_start at time zone s.timezone)::date, p_origin)
   returning id into v_id;
   return public._offer_next(v_id);
@@ -180,7 +180,7 @@ begin
   update offers set status = 'accepted', responded_at = now() where id = o.id;
   if o.kind = 'advance' then
     update freed_slots set status = 'filled' where id = o.freed_slot_id;
-    perform public._on_slot_freed(a.barber_id, lower(v_old), a.id);   -- cascada
+    perform public._on_slot_freed(a.professional_id, lower(v_old), a.id);   -- cascada
   end if;
   return jsonb_build_object('result', 'aceptada', 'start', lower(o.proposed_period), 'end', upper(o.proposed_period));
 end $$;

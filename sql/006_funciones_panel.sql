@@ -1,17 +1,18 @@
 -- =====================================================================
--- 006 · Registro y panel de la barbería
+-- 006 · Registro y panel de el negocio
 -- Las operaciones de varios pasos van por funciones (sólo el dueño). La
--- configuración simple (servicios, barberos, horarios, plantillas, caja)
+-- configuración simple (servicios, profesionales, horarios, plantillas, caja)
 -- se edita directo en las tablas, protegidas por RLS.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
 -- Registro: el dueño crea su cuenta (email y contraseña) y después su
--- barbería, que queda PENDIENTE hasta que la plataforma la active.
--- Como en Canchita, las barberías se crean sólo con esta función.
+-- negocio, que queda PENDIENTE hasta que la plataforma la active.
+-- Como en Canchita, los negocios se crean sólo con esta función.
 -- ---------------------------------------------------------------------
-create function public.registrar_barberia(
-  p_slug text, p_nombre text, p_whatsapp text default null, p_primer_barbero text default null
+create function public.registrar_negocio(
+  p_slug text, p_nombre text, p_whatsapp text default null, p_primer_profesional text default null,
+  p_rubro text default 'otro'
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
@@ -19,24 +20,25 @@ declare
   v_id   uuid;
 begin
   if auth.uid() is null then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
-  if exists (select 1 from shop_members where user_id = auth.uid()) then raise exception 'YA_TENES_BARBERIA'; end if;
+  if exists (select 1 from shop_members where user_id = auth.uid()) then raise exception 'YA_TENES_NEGOCIO'; end if;
   if v_slug !~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$' then raise exception 'DIRECCION_INVALIDA'; end if;
   if exists (select 1 from shops where slug = v_slug) then raise exception 'DIRECCION_EN_USO'; end if;
   if length(btrim(coalesce(p_nombre, ''))) not between 2 and 80 then raise exception 'NOMBRE_INVALIDO'; end if;
 
-  insert into shops (slug, business_name, whatsapp_phone)
-  values (v_slug, btrim(p_nombre), public._normalize_phone(p_whatsapp))
+  insert into shops (slug, business_name, whatsapp_phone, business_type, staff_label)
+  values (v_slug, btrim(p_nombre), public._normalize_phone(p_whatsapp), coalesce(p_rubro, 'otro'),
+          public._rubro_label(coalesce(p_rubro, 'otro')))
   returning id into v_id;
 
   insert into shop_members (shop_id, user_id, role) values (v_id, auth.uid(), 'owner');
-  insert into barbers (shop_id, name, user_id)
-  values (v_id, coalesce(nullif(btrim(p_primer_barbero), ''), btrim(p_nombre)), auth.uid());
+  insert into professionals (shop_id, name, user_id)
+  values (v_id, coalesce(nullif(btrim(p_primer_profesional), ''), btrim(p_nombre)), auth.uid());
 
   insert into message_templates (shop_id, title, body, sort_order) values
     (v_id, 'Imprevisto',
      'Hola {nombre}, ¿cómo estás? Te escribo porque por un imprevisto no vamos a poder atenderte el {dia} a las {hora}. Disculpá las molestias. {enlace}', 1),
     (v_id, 'Problema de salud',
-     'Hola {nombre}, ¿cómo estás? Por un problema de salud {barbero} no va a poder atenderte el {dia} a las {hora}. Perdón por avisarte sobre la hora. {enlace}', 2),
+     'Hola {nombre}, ¿cómo estás? Por un problema de salud {profesional} no va a poder atenderte el {dia} a las {hora}. Perdón por avisarte sobre la hora. {enlace}', 2),
     (v_id, 'Problema en el local',
      'Hola {nombre}, ¿cómo estás? Tuvimos un problema en el local y no vamos a poder atenderte el {dia} a las {hora}. Disculpá las molestias. {enlace}', 3),
     (v_id, 'Cambio de agenda',
@@ -47,8 +49,8 @@ begin
   return jsonb_build_object('id', v_id, 'slug', v_slug, 'estado', 'pending');
 end $$;
 
--- Lo que necesita el panel para arrancar: mi barbería, mi rol y su estado
-create function public.mi_barberia() returns jsonb
+-- Lo que necesita el panel para arrancar: mi negocio, mi rol y su estado
+create function public.mi_negocio() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   s public.shops;
@@ -57,15 +59,15 @@ begin
   select sh.* into s from shops sh join shop_members m on m.shop_id = sh.id where m.user_id = auth.uid();
   select m.role into r from shop_members m where m.user_id = auth.uid();
   if r is null then
-    return jsonb_build_object('rol', case when public.is_platform_admin() then 'plataforma' end, 'barberia', null);
+    return jsonb_build_object('rol', case when public.is_platform_admin() then 'plataforma' end, 'negocio', null);
   end if;
   return jsonb_build_object('rol', r, 'plataforma', public.is_platform_admin(),
-                            'mi_barbero', public.my_barber_id(),
-                            'barberia', to_jsonb(s) || jsonb_build_object('activa', public._shop_active(s),
+                            'mi_profesional', public.my_professional_id(),
+                            'negocio', to_jsonb(s) || jsonb_build_object('activa', public._shop_active(s),
                                                                           'abierta_al_publico', public._shop_open(s)));
 end $$;
 
--- Agenda de un día en una llamada (como tournament_bundle). Un barbero con
+-- Agenda de un día en una llamada (como tournament_bundle). Un profesional con
 -- acceso al panel ve sólo la suya; el dueño ve todas.
 create function public.panel_dia(p_fecha date) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -78,19 +80,19 @@ declare
 begin
   if v_shop is null then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   s := public._shop(v_shop);
-  if not public.is_owner(v_shop) then v_only := public.my_barber_id(); end if;
+  if not public.is_owner(v_shop) then v_only := public.my_professional_id(); end if;
   v_ini := p_fecha::timestamp at time zone s.timezone;
   v_fin := (p_fecha + 1)::timestamp at time zone s.timezone;
 
   return jsonb_build_object(
     'fecha', p_fecha,
-    'barberos', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'nombre', b.name, 'foto', b.photo_path,
+    'profesionales', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'nombre', b.name, 'foto', b.photo_path,
                                   'horarios', (select coalesce(jsonb_agg(jsonb_build_object('desde', wh.start_time, 'hasta', wh.end_time) order by wh.start_time), '[]'::jsonb)
-                                                 from working_hours wh where wh.barber_id = b.id and wh.weekday = extract(dow from p_fecha)))
+                                                 from working_hours wh where wh.professional_id = b.id and wh.weekday = extract(dow from p_fecha)))
                                  order by b.sort_order, b.name)
-                            from barbers b where b.shop_id = v_shop and b.active and (v_only is null or b.id = v_only)), '[]'::jsonb),
+                            from professionals b where b.shop_id = v_shop and b.active and (v_only is null or b.id = v_only)), '[]'::jsonb),
     'items', coalesce((select jsonb_agg(jsonb_build_object(
-                                 'id', a.id, 'tipo', a.kind, 'estado', a.status, 'barbero', a.barber_id,
+                                 'id', a.id, 'tipo', a.kind, 'estado', a.status, 'profesional', a.professional_id,
                                  'inicio', lower(a.period), 'fin', upper(a.period),
                                  'servicio', a.service_name, 'precio', a.price,
                                  'cliente', c.name, 'telefono', c.phone,
@@ -101,7 +103,7 @@ begin
                         where a.shop_id = v_shop and a.period && tstzrange(v_ini, v_fin, '[)')
                           and (a.status in ('pending', 'confirmed', 'completed', 'no_show', 'active')
                                or a.kind = 'appointment')
-                          and (v_only is null or a.barber_id = v_only)), '[]'::jsonb)
+                          and (v_only is null or a.professional_id = v_only)), '[]'::jsonb)
   );
 end $$;
 
@@ -133,23 +135,23 @@ begin
   return a;
 end $$;
 
-create function public._my_barber(p_shop_id uuid, p_barber_id uuid) returns uuid
+create function public._my_professional(p_shop_id uuid, p_professional_id uuid) returns uuid
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
-  if not exists (select 1 from barbers where id = p_barber_id and shop_id = p_shop_id) then
-    raise exception 'BARBERO_NO_DISPONIBLE';
+  if not exists (select 1 from professionals where id = p_professional_id and shop_id = p_shop_id) then
+    raise exception 'PROFESIONAL_NO_DISPONIBLE';
   end if;
-  return p_barber_id;
+  return p_professional_id;
 end $$;
 
 create function public.admin_crear_turno(
-  p_barber_id uuid, p_service_id uuid, p_inicio timestamptz, p_nombre text, p_telefono text,
+  p_professional_id uuid, p_service_id uuid, p_inicio timestamptz, p_nombre text, p_telefono text,
   p_nota text default null, p_fuera_de_horario boolean default false
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   s       public.shops := public._require_owner();
-  v_bar   uuid := public._my_barber(s.id, p_barber_id);
+  v_bar   uuid := public._my_professional(s.id, p_professional_id);
   svc     public.services;
   v_cust  uuid;
   v_token text := public._new_token();
@@ -163,7 +165,7 @@ begin
   if not p_fuera_de_horario and not public._within_hours(v_bar, v_per) then raise exception 'FUERA_DE_HORARIO'; end if;
   v_cust := public._upsert_customer_admin(s.id, p_nombre, p_telefono);
   begin
-    insert into agenda (shop_id, barber_id, kind, status, period, buffer_minutes, customer_id, service_id, service_name,
+    insert into agenda (shop_id, professional_id, kind, status, period, buffer_minutes, customer_id, service_id, service_name,
                         price, duration_minutes, admin_note, source, manage_token_hash)
     values (s.id, v_bar, 'appointment', 'confirmed', v_per, svc.buffer_minutes, v_cust, svc.id, svc.name,
             svc.price, svc.duration_minutes, nullif(btrim(coalesce(p_nota, '')), ''), 'admin', public._hash(v_token))
@@ -185,20 +187,20 @@ begin
   if a.status not in ('pending', 'confirmed') then raise exception 'TURNO_NO_MODIFICABLE'; end if;
   update agenda set status = 'cancelled_by_admin', cancelled_at = now(), reason = p_motivo where id = a.id;
   perform public._cancel_open_offers(a.id);
-  if p_ofrecer_hueco then perform public._on_slot_freed(a.barber_id, lower(a.period), a.id); end if;
+  if p_ofrecer_hueco then perform public._on_slot_freed(a.professional_id, lower(a.period), a.id); end if;
   return public._whatsapp_info(a.id);
 end $$;
 
--- Mover un turno ya acordado con el cliente; puede cambiar de barbero.
+-- Mover un turno ya acordado con el cliente; puede cambiar de profesional.
 create function public.admin_reprogramar_turno(
-  p_turno_id uuid, p_nuevo_inicio timestamptz, p_barber_id uuid default null,
+  p_turno_id uuid, p_nuevo_inicio timestamptz, p_professional_id uuid default null,
   p_fuera_de_horario boolean default false, p_ofrecer_hueco boolean default false
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   s     public.shops := public._require_owner();
   a     public.agenda := public._my_appointment(s.id, p_turno_id);
-  v_bar uuid := public._my_barber(s.id, coalesce(p_barber_id, a.barber_id));
+  v_bar uuid := public._my_professional(s.id, coalesce(p_professional_id, a.professional_id));
   v_new tstzrange;
 begin
   perform public._set_actor('admin');
@@ -207,15 +209,15 @@ begin
   if not p_fuera_de_horario and not public._within_hours(v_bar, v_new) then raise exception 'FUERA_DE_HORARIO'; end if;
   perform public._cancel_open_offers(a.id);
   begin
-    update agenda set period = v_new, barber_id = v_bar where id = a.id;
+    update agenda set period = v_new, professional_id = v_bar where id = a.id;
   exception when exclusion_violation then
     raise exception 'HORARIO_OCUPADO';
   end;
-  if p_ofrecer_hueco then perform public._on_slot_freed(a.barber_id, lower(a.period), a.id); end if;
+  if p_ofrecer_hueco then perform public._on_slot_freed(a.professional_id, lower(a.period), a.id); end if;
   return public._whatsapp_info(a.id);
 end $$;
 
--- Proponer otro horario (mismo barbero): el original sigue hasta que acepte.
+-- Proponer otro horario (mismo profesional): el original sigue hasta que acepte.
 create function public.admin_proponer_horario(p_turno_id uuid, p_nuevo_inicio timestamptz, p_fuera_de_horario boolean default false)
 returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -234,8 +236,8 @@ begin
   v_new := tstzrange(p_nuevo_inicio, p_nuevo_inicio + make_interval(mins => a.duration_minutes), '[)');
   v_occ := tstzrange(p_nuevo_inicio, upper(v_new) + make_interval(mins => a.buffer_minutes), '[)');
   if p_nuevo_inicio - make_interval(mins => s.offer_min_lead_minutes) <= now() then raise exception 'HORARIO_MUY_CERCANO'; end if;
-  if not p_fuera_de_horario and not public._within_hours(a.barber_id, v_new) then raise exception 'FUERA_DE_HORARIO'; end if;
-  if public._overlaps(a.barber_id, v_occ, a.id) then raise exception 'HORARIO_OCUPADO'; end if;
+  if not p_fuera_de_horario and not public._within_hours(a.professional_id, v_new) then raise exception 'FUERA_DE_HORARIO'; end if;
+  if public._overlaps(a.professional_id, v_occ, a.id) then raise exception 'HORARIO_OCUPADO'; end if;
 
   perform public._cancel_open_offers(a.id);
   if v_occ && a.occupied then
@@ -247,8 +249,8 @@ begin
   end if;
   if v_hold is not null and not isempty(v_hold) then
     begin
-      insert into agenda (shop_id, barber_id, kind, status, period, hold_expires_at, reason)
-      values (s.id, a.barber_id, 'hold', 'active', v_hold, now() + interval '1 hour', 'Propuesta de cambio')
+      insert into agenda (shop_id, professional_id, kind, status, period, hold_expires_at, reason)
+      values (s.id, a.professional_id, 'hold', 'active', v_hold, now() + interval '1 hour', 'Propuesta de cambio')
       returning id into v_hold_id;
     exception when exclusion_violation then
       raise exception 'HORARIO_OCUPADO';
@@ -264,7 +266,7 @@ begin
                                                            'vence', (select expires_at from offers where id = v_offer));
 end $$;
 
--- Vino / faltó / confirmar. El dueño marca cualquiera; un barbero, los suyos.
+-- Vino / faltó / confirmar. El dueño marca cualquiera; un profesional, los suyos.
 create function public.admin_marcar_turno(p_turno_id uuid, p_estado text) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
@@ -274,7 +276,7 @@ begin
   if v_shop is null then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   perform public._set_actor('admin');
   a := public._my_appointment(v_shop, p_turno_id);
-  if not public.is_owner(v_shop) and a.barber_id is distinct from public.my_barber_id() then
+  if not public.is_owner(v_shop) and a.professional_id is distinct from public.my_professional_id() then
     raise exception 'NO_AUTORIZADO' using errcode = '42501';
   end if;
   if p_estado not in ('confirmed', 'completed', 'no_show') then raise exception 'ESTADO_INVALIDO'; end if;
@@ -311,17 +313,17 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Bloqueos: de un barbero o de toda la barbería (p_barber_id null)
+-- Bloqueos: de un profesional o de toda el negocio (p_professional_id null)
 -- ---------------------------------------------------------------------
 create function public.admin_bloquear(
   p_desde timestamptz, p_hasta timestamptz, p_motivo text default null,
-  p_cancelar_turnos boolean default false, p_barber_id uuid default null
+  p_cancelar_turnos boolean default false, p_professional_id uuid default null
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   s           public.shops := public._require_owner();
   v_range     tstzrange;
-  v_barbers   uuid[];
+  v_professionals   uuid[];
   v_conflicts jsonb;
   v_ids       uuid[] := '{}';
   r           record;
@@ -331,23 +333,23 @@ begin
   perform public._set_actor('admin');
   if p_hasta <= p_desde then raise exception 'RANGO_INVALIDO'; end if;
   v_range := tstzrange(p_desde, p_hasta, '[)');
-  if p_barber_id is not null then
-    v_barbers := array[public._my_barber(s.id, p_barber_id)];
+  if p_professional_id is not null then
+    v_professionals := array[public._my_professional(s.id, p_professional_id)];
   else
-    select array_agg(id) into v_barbers from barbers where shop_id = s.id and active;
+    select array_agg(id) into v_professionals from professionals where shop_id = s.id and active;
   end if;
-  if v_barbers is null then raise exception 'BARBERO_NO_DISPONIBLE'; end if;
+  if v_professionals is null then raise exception 'PROFESIONAL_NO_DISPONIBLE'; end if;
 
   select coalesce(jsonb_agg(public._whatsapp_info(a.id) order by lower(a.period)), '[]'::jsonb) into v_conflicts
     from agenda a
-   where a.barber_id = any (v_barbers) and a.kind = 'appointment' and a.status in ('pending', 'confirmed')
+   where a.professional_id = any (v_professionals) and a.kind = 'appointment' and a.status in ('pending', 'confirmed')
      and a.occupied && v_range;
   if jsonb_array_length(v_conflicts) > 0 and not p_cancelar_turnos then
     raise exception 'HAY_TURNOS_EN_CONFLICTO' using detail = v_conflicts::text;
   end if;
 
   for r in select id from agenda
-            where barber_id = any (v_barbers) and kind = 'appointment' and status in ('pending', 'confirmed')
+            where professional_id = any (v_professionals) and kind = 'appointment' and status in ('pending', 'confirmed')
               and occupied && v_range for update
   loop
     update agenda set status = 'cancelled_by_admin', cancelled_at = now(), reason = p_motivo where id = r.id;
@@ -355,18 +357,18 @@ begin
   end loop;
 
   for r in select o.id, o.hold_id from offers o join agenda h on h.id = o.hold_id
-            where h.barber_id = any (v_barbers) and o.status in ('pending_approval', 'sent') and h.status = 'active'
+            where h.professional_id = any (v_professionals) and o.status in ('pending_approval', 'sent') and h.status = 'active'
               and h.occupied && v_range for update of o
   loop
     perform public._release_hold(r.hold_id);
     update offers set status = 'cancelled', responded_at = now() where id = r.id;
   end loop;
   update agenda set status = 'released'
-   where barber_id = any (v_barbers) and kind = 'hold' and status = 'active' and occupied && v_range;
+   where professional_id = any (v_professionals) and kind = 'hold' and status = 'active' and occupied && v_range;
 
-  foreach v_b in array v_barbers loop
+  foreach v_b in array v_professionals loop
     begin
-      insert into agenda (shop_id, barber_id, kind, status, period, reason)
+      insert into agenda (shop_id, professional_id, kind, status, period, reason)
       values (s.id, v_b, 'block', 'active', v_range, nullif(btrim(coalesce(p_motivo, '')), ''))
       returning id into v_bid;
       v_ids := v_ids || v_bid;
@@ -380,20 +382,20 @@ end $$;
 
 create function public.admin_bloquear_resto_jornada(
   p_desde timestamptz default now(), p_motivo text default null, p_cancelar_turnos boolean default false,
-  p_barber_id uuid default null
+  p_professional_id uuid default null
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   s     public.shops := public._require_owner();
   v_fin timestamptz := (((p_desde at time zone s.timezone)::date + 1)::timestamp) at time zone s.timezone;
 begin
-  return public.admin_bloquear(p_desde, v_fin, p_motivo, p_cancelar_turnos, p_barber_id);
+  return public.admin_bloquear(p_desde, v_fin, p_motivo, p_cancelar_turnos, p_professional_id);
 end $$;
 
 -- Días completos, vacaciones o un franco puntual (fechas locales, ambas incluidas)
 create function public.admin_bloquear_dias(
   p_desde date, p_hasta date, p_motivo text default null, p_cancelar_turnos boolean default false,
-  p_barber_id uuid default null
+  p_professional_id uuid default null
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
@@ -401,7 +403,7 @@ declare
 begin
   if p_hasta < p_desde then raise exception 'RANGO_INVALIDO'; end if;
   return public.admin_bloquear(p_desde::timestamp at time zone s.timezone, (p_hasta + 1)::timestamp at time zone s.timezone,
-                               p_motivo, p_cancelar_turnos, p_barber_id);
+                               p_motivo, p_cancelar_turnos, p_professional_id);
 end $$;
 
 create function public.admin_quitar_bloqueo(p_bloqueo_id uuid) returns jsonb
@@ -422,7 +424,7 @@ end $$;
 create function public.admin_cancelar_y_avisar(
   p_desde timestamptz, p_hasta timestamptz, p_opcion text,
   p_plantilla_id uuid default null, p_texto text default null, p_motivo text default null,
-  p_confirmar boolean default false, p_barber_id uuid default null
+  p_confirmar boolean default false, p_professional_id uuid default null
 ) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
@@ -445,7 +447,7 @@ begin
   if p_hasta <= p_desde then raise exception 'RANGO_INVALIDO'; end if;
   if v_base is null then raise exception 'FALTA_DIRECCION_APP'; end if;
   v_base := v_base || '/#/' || s.slug;
-  if p_barber_id is not null then perform public._my_barber(s.id, p_barber_id); end if;
+  if p_professional_id is not null then perform public._my_professional(s.id, p_professional_id); end if;
 
   if p_texto is not null and length(btrim(p_texto)) >= 10 then
     v_body := p_texto;
@@ -458,7 +460,7 @@ begin
   select coalesce(array_agg(id order by lower(period)), '{}') into v_ids
     from agenda
    where shop_id = s.id and kind = 'appointment' and status in ('pending', 'confirmed') and occupied && v_range
-     and (p_barber_id is null or barber_id = p_barber_id);
+     and (p_professional_id is null or professional_id = p_professional_id);
 
   if not p_confirmar then
     foreach v_id in array v_ids loop
@@ -472,7 +474,7 @@ begin
     return jsonb_build_object('vista_previa', true, 'afectados', v_list);
   end if;
 
-  v_block := public.admin_bloquear(p_desde, p_hasta, p_motivo, true, p_barber_id);
+  v_block := public.admin_bloquear(p_desde, p_hasta, p_motivo, true, p_professional_id);
 
   foreach v_id in array v_ids loop
     if p_opcion = 'elegir_otro' then
@@ -496,13 +498,13 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Lista de espera desde el panel
 -- ---------------------------------------------------------------------
-create function public.admin_ofrecer_hueco(p_barber_id uuid, p_inicio timestamptz) returns jsonb
+create function public.admin_ofrecer_hueco(p_professional_id uuid, p_inicio timestamptz) returns jsonb
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   s public.shops := public._require_owner();
 begin
   perform public._set_actor('admin');
-  return jsonb_build_object('oferta_id', public._on_slot_freed(public._my_barber(s.id, p_barber_id), p_inicio, null));
+  return jsonb_build_object('oferta_id', public._on_slot_freed(public._my_professional(s.id, p_professional_id), p_inicio, null));
 end $$;
 
 create function public.admin_aprobar_oferta(p_oferta_id uuid) returns jsonb
@@ -589,19 +591,19 @@ begin
     'por_estado', coalesce((select jsonb_object_agg(status, n) from (select status, count(*) n from t group by status) x), '{}'),
     'por_dia',    coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'turnos', n) order by dia) from (select dia, count(*) n from ok group by dia) x), '[]'),
     'por_mes',    coalesce((select jsonb_agg(jsonb_build_object('mes', mes, 'turnos', n) order by mes) from (select to_char(dia, 'YYYY-MM') mes, count(*) n from ok group by 1) x), '[]'),
-    'por_barbero', coalesce((select jsonb_agg(jsonb_build_object('barbero', b.name, 'turnos', x.n, 'realizados', x.hechos, 'ingresos_estimados', x.ingresos) order by b.sort_order, b.name)
-                               from (select barber_id, count(*) n, count(*) filter (where status = 'completed') hechos,
+    'por_profesional', coalesce((select jsonb_agg(jsonb_build_object('profesional', b.name, 'turnos', x.n, 'realizados', x.hechos, 'ingresos_estimados', x.ingresos) order by b.sort_order, b.name)
+                               from (select professional_id, count(*) n, count(*) filter (where status = 'completed') hechos,
                                             coalesce(sum(price) filter (where status = 'completed'), 0) ingresos
-                                       from ok group by barber_id) x join barbers b on b.id = x.barber_id), '[]'),
+                                       from ok group by professional_id) x join professionals b on b.id = x.professional_id), '[]'),
     'servicios_mas_pedidos', coalesce((select jsonb_agg(jsonb_build_object('servicio', service_name, 'turnos', n) order by n desc)
                                          from (select service_name, count(*) n from ok group by service_name) x), '[]'),
     'ingresos_estimados', coalesce((select sum(price) from t where status = 'completed'), 0),
     'caja_por_medio', coalesce((select jsonb_object_agg(method, total) from (select method, sum(amount) total from payments
                                   where shop_id = s.id and paid_at >= v_ini and paid_at < v_fin group by method) x), '{}'),
-    'caja_por_barbero', coalesce((select jsonb_agg(jsonb_build_object('barbero', coalesce(b.name, 'Sin barbero'), 'total', x.total))
-                                    from (select barber_id, sum(amount) total from payments
-                                           where shop_id = s.id and paid_at >= v_ini and paid_at < v_fin group by barber_id) x
-                                    left join barbers b on b.id = x.barber_id), '[]'),
+    'caja_por_profesional', coalesce((select jsonb_agg(jsonb_build_object('profesional', coalesce(b.name, 'Sin profesional'), 'total', x.total))
+                                    from (select professional_id, sum(amount) total from payments
+                                           where shop_id = s.id and paid_at >= v_ini and paid_at < v_fin group by professional_id) x
+                                    left join professionals b on b.id = x.professional_id), '[]'),
     'clientes_ausentes', coalesce((select jsonb_agg(jsonb_build_object('nombre', c.name, 'telefono', c.phone, 'ausencias', n) order by n desc)
                                      from (select customer_id, count(*) n from t where status = 'no_show' group by customer_id) x
                                      join customers c on c.id = x.customer_id), '[]')

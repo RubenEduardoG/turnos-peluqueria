@@ -2,9 +2,9 @@
 -- 008 · Seguridad: RLS y permisos (mismo criterio que Canchita)
 --
 --  · anon (clientes): ninguna tabla; sólo funciones públicas.
---  · Miembros de una barbería: leen lo de su barbería (is_member).
---  · Dueño: edita configuración, servicios, barberos, horarios, plantillas,
---    caja y galería (is_owner). Un barbero con acceso ve su propia agenda.
+--  · Miembros de un negocio: leen lo de su negocio (is_member).
+--  · Dueño: edita configuración, servicios, profesionales, horarios, plantillas,
+--    caja y galería (is_owner). Un profesional con acceso ve su propia agenda.
 --  · Admin de la plataforma: is_member / is_owner le dan acceso a todo.
 --  · Datos personales (teléfonos) nunca salen por funciones públicas.
 -- =====================================================================
@@ -12,8 +12,8 @@
 do $$
 declare t text;
 begin
-  foreach t in array array['platform_admins', 'platform_settings', 'shops', 'shop_members', 'barbers', 'services',
-                           'barber_services', 'working_hours', 'customers', 'agenda', 'freed_slots', 'offers',
+  foreach t in array array['platform_admins', 'platform_settings', 'shops', 'shop_members', 'professionals', 'services',
+                           'professional_services', 'working_hours', 'customers', 'agenda', 'freed_slots', 'offers',
                            'push_subscriptions', 'admin_push_subscriptions', 'notification_queue', 'message_templates',
                            'payments', 'gallery_images', 'subscription_payments', 'events'] loop
     execute format('alter table public.%I enable row level security', t);
@@ -23,21 +23,21 @@ end $$;
 revoke all on all tables    in schema public from anon, authenticated;
 revoke all on all sequences in schema public from anon, authenticated;
 
--- shop_id se completa solo con la barbería del usuario
+-- shop_id se completa solo con el negocio del usuario
 do $$
 declare t text;
 begin
-  foreach t in array array['barbers', 'services', 'barber_services', 'working_hours', 'message_templates',
+  foreach t in array array['professionals', 'services', 'professional_services', 'working_hours', 'message_templates',
                            'payments', 'gallery_images'] loop
     execute format('alter table public.%I alter column shop_id set default public.my_shop_id()', t);
   end loop;
 end $$;
 
 -- ---------------------------------------------------------------------
--- Barbería: los miembros la leen; el dueño edita (no estado, pago ni slug)
+-- Negocio: los miembros la leen; el dueño edita (no estado, pago ni slug)
 -- ---------------------------------------------------------------------
 grant select on public.shops to authenticated;
-grant update (business_name, whatsapp_phone, address, about, instagram, logo_path, color_primary, color_ink,
+grant update (business_name, business_type, staff_label, whatsapp_phone, address, about, instagram, logo_path, color_primary, color_ink,
               deposit_link, timezone, booking_enabled, auto_confirm, slot_step_minutes, min_booking_notice_minutes,
               max_booking_days_ahead, allow_same_day, min_cancel_notice_minutes, min_reschedule_notice_minutes,
               max_active_appointments_per_phone, no_show_block_threshold, offers_mode, offer_response_minutes,
@@ -55,7 +55,7 @@ create policy members_read on public.shop_members for select to authenticated us
 do $$
 declare t text;
 begin
-  foreach t in array array['barbers', 'services', 'barber_services', 'working_hours', 'message_templates', 'gallery_images'] loop
+  foreach t in array array['professionals', 'services', 'professional_services', 'working_hours', 'message_templates', 'gallery_images'] loop
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
     execute format('create policy %I on public.%I for select to authenticated using (public.is_member(shop_id))', t || '_read', t);
     execute format('create policy %I on public.%I for insert to authenticated with check (public.is_owner(shop_id))', t || '_insert', t);
@@ -63,9 +63,9 @@ begin
     execute format('create policy %I on public.%I for delete to authenticated using (public.is_owner(shop_id))', t || '_delete', t);
   end loop;
 end $$;
--- Un barbero no cambia a qué usuario está asociado
-revoke update on public.barbers from authenticated;
-grant update (name, photo_path, active, sort_order) on public.barbers to authenticated;
+-- Un profesional no cambia a qué usuario está asociado
+revoke update on public.professionals from authenticated;
+grant update (name, photo_path, active, sort_order) on public.professionals to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Clientes, agenda y caja
@@ -74,16 +74,16 @@ grant select, update (name, email, notes) on public.customers to authenticated;
 create policy customers_read   on public.customers for select to authenticated using (public.is_member(shop_id));
 create policy customers_update on public.customers for update to authenticated using (public.is_owner(shop_id)) with check (public.is_owner(shop_id));
 
--- Agenda: el dueño ve todo; un barbero, lo suyo. Se modifica por funciones (salvo la nota).
+-- Agenda: el dueño ve todo; un profesional, lo suyo. Se modifica por funciones (salvo la nota).
 grant select, update (admin_note) on public.agenda to authenticated;
 create policy agenda_read on public.agenda for select to authenticated
-  using (public.is_owner(shop_id) or (public.is_member(shop_id) and barber_id = public.my_barber_id()));
+  using (public.is_owner(shop_id) or (public.is_member(shop_id) and professional_id = public.my_professional_id()));
 create policy agenda_note on public.agenda for update to authenticated
   using (public.is_owner(shop_id)) with check (public.is_owner(shop_id));
 
 grant select, insert, update, delete on public.payments to authenticated;
 create policy payments_read  on public.payments for select to authenticated
-  using (public.is_owner(shop_id) or (public.is_member(shop_id) and barber_id = public.my_barber_id()));
+  using (public.is_owner(shop_id) or (public.is_member(shop_id) and professional_id = public.my_professional_id()));
 create policy payments_write on public.payments for insert to authenticated with check (public.is_owner(shop_id));
 create policy payments_upd   on public.payments for update to authenticated using (public.is_owner(shop_id)) with check (public.is_owner(shop_id));
 create policy payments_del   on public.payments for delete to authenticated using (public.is_owner(shop_id));
@@ -112,7 +112,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
 
 grant execute on function
-  public.ping(), public.barberia_bundle(text), public.buscar_barberias(text),
+  public.ping(), public.negocio_bundle(text), public.buscar_negocios(text, text),
   public.horarios_disponibles(text, uuid, uuid, date), public.dias_disponibles(text, uuid, uuid, date, date),
   public.reservar(text, uuid, uuid, timestamptz, text, text, text, text, boolean),
   public.mis_turnos(text[]), public.cancelar_turno(text), public.reprogramar_turno(text, timestamptz),
@@ -123,11 +123,11 @@ to anon, authenticated;
 
 -- Usadas por las políticas RLS y por la app logueada
 grant execute on function
-  public.is_platform_admin(), public.is_member(uuid), public.is_owner(uuid), public.my_shop_id(), public.my_barber_id()
+  public.is_platform_admin(), public.is_member(uuid), public.is_owner(uuid), public.my_shop_id(), public.my_professional_id()
 to anon, authenticated;
 
 grant execute on function
-  public.registrar_barberia(text, text, text, text), public.mi_barberia(), public.panel_dia(date),
+  public.registrar_negocio(text, text, text, text, text), public.mi_negocio(), public.panel_dia(date),
   public.admin_crear_turno(uuid, uuid, timestamptz, text, text, text, boolean),
   public.admin_cancelar_turno(uuid, text, boolean),
   public.admin_reprogramar_turno(uuid, timestamptz, uuid, boolean, boolean),
@@ -141,7 +141,7 @@ grant execute on function
   public.admin_ofrecer_hueco(uuid, timestamptz), public.admin_aprobar_oferta(uuid),
   public.admin_descartar_oferta(uuid), public.admin_enlace_oferta(uuid),
   public.admin_registrar_push(text, text, text), public.admin_estadisticas(date, date),
-  public.super_barberias(), public.super_activar(uuid, date, numeric, text),
+  public.super_negocios(), public.super_activar(uuid, date, numeric, text),
   public.super_suspender(uuid), public.super_configurar(text)
 to authenticated;
 
