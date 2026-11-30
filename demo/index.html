@@ -99,6 +99,8 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 .bizcard:hover,.bizcard:focus-visible{border-color:var(--brand)}
 .bizcard .ini{width:52px;height:52px;font-size:18px}
 .hero{background:var(--brand);color:#fff;padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px;border-radius:0 0 28px 28px}
+.solo .bizhead .back{display:none}.solo .bizhead{padding-top:24px}
+.solo-only{display:none}.solo .solo-only{display:block}.solo .no-solo{display:none}
 .disclaimer{max-width:390px;margin:12px auto 0;font-size:12px;color:var(--muted);text-align:center;padding:0 12px}
 </style>
 </head>
@@ -148,9 +150,11 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <h2 class="h1" id="bizQ">¿Qué te hacés?</h2>
     <div id="staffBox" style="display:flex;flex-direction:column;gap:8px"><p class="label" style="font-size:14px" id="staffLabel">¿Con quién?</p><div class="chips" id="staff"></div></div>
     <div id="svcList" style="display:flex;flex-direction:column;gap:10px"></div>
-    <a class="btn outline sm" href="https://wa.me/" target="_blank" rel="noopener" style="margin-bottom:16px">Consultar por WhatsApp</a>
+    <a class="btn outline sm" href="https://wa.me/" target="_blank" rel="noopener">Consultar por WhatsApp</a>
+    <p class="small solo-only" style="text-align:center;margin-bottom:16px">Reservas con <b>K-len</b> · <a href="#" id="exitSolo">ver todos los negocios</a></p>
+    <div class="no-solo" style="height:2px"></div>
   </div>
-  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio" class="js-home">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
 </section>
 
 <!-- 2 · Día y horario -->
@@ -199,7 +203,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <button type="button" class="btn outline sm" data-go="oferta">Ver ejemplo: se liberó un turno antes</button>
     <div class="tip"><b>Tip:</b> agregá K-len a tu pantalla de inicio para abrirla como una app.</div>
   </div>
-  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio">Inicio</button><button type="button" data-go="misturnos" aria-current="page">Mis turnos</button></nav>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio" class="js-home">Inicio</button><button type="button" data-go="misturnos" aria-current="page">Mis turnos</button></nav>
 </section>
 
 <!-- 5 · Oferta -->
@@ -248,6 +252,11 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <div class="grid3"><div class="stat"><b>5</b><span>turnos</span></div><div class="stat"><b>1</b><span>ofrecido</span></div><div class="stat"><b>$ [—]</b><span>estimado</span></div></div>
   </header>
   <div class="pad" style="padding-top:16px">
+    <section class="card" aria-label="Tu enlace" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+      <span class="label" style="font-size:13px">Tu enlace para clientes</span>
+      <b style="font-size:15px;word-break:break-all" id="admLink"></b>
+      <a class="btn outline sm" id="admOpen" href="#">Abrir mi página como la ve el cliente</a>
+    </section>
     <section class="card" aria-label="Últimos avisos" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <span class="label" style="font-size:13px">Últimos avisos</span>
       <div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
@@ -312,16 +321,16 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 
   // Negocios de ejemplo: cada uno con sus colores, servicios y profesionales
   var BIZ = [
-    { id: 'barberia', name: 'Barbería Martín', rubro: 'Barbería', ini: 'BM', accent: '#1D3FA8', dark: '#132B75', accent2: '#F07035', okBg: '#E6ECFF', okLine: '#B5C4F5', stripes: true,
+    { id: 'barberia', slug: 'barberia-martin', name: 'Barbería Martín', rubro: 'Barbería', ini: 'BM', accent: '#1D3FA8', dark: '#132B75', accent2: '#F07035', okBg: '#E6ECFF', okLine: '#B5C4F5', stripes: true,
       staff: ['Martín', 'Leo'], label: '¿Con qué barbero?', q: '¿Qué te hacés?', note: 'Ej.: degradé bajo',
       svcs: [['Corte', '30 min'], ['Corte + barba', '45 min'], ['Barba', '20 min']] },
-    { id: 'masajes', name: 'Sol Masajes', rubro: 'Masajes', ini: 'SM', accent: '#0E7C6E', dark: '#08544A', accent2: '#C8F169', okBg: '#E3F7F1', okLine: '#A6DCCF',
+    { id: 'masajes', slug: 'sol-masajes', name: 'Sol Masajes', rubro: 'Masajes', ini: 'SM', accent: '#0E7C6E', dark: '#08544A', accent2: '#C8F169', okBg: '#E3F7F1', okLine: '#A6DCCF',
       staff: ['Laura'], label: 'Te atiende', q: '¿Qué masaje querés?', note: 'Ej.: contractura en la espalda',
       svcs: [['Descontracturante', '60 min'], ['Relajante', '45 min'], ['Piedras calientes', '75 min']] },
-    { id: 'unas', name: 'Mili Nails', rubro: 'Uñas', ini: 'MN', accent: '#B0175A', dark: '#7C0F3F', accent2: '#FFC2D6', okBg: '#FDE7EF', okLine: '#F2B3CA',
+    { id: 'unas', slug: 'mili-nails', name: 'Mili Nails', rubro: 'Uñas', ini: 'MN', accent: '#B0175A', dark: '#7C0F3F', accent2: '#FFC2D6', okBg: '#FDE7EF', okLine: '#F2B3CA',
       staff: ['Mili', 'Caro'], label: '¿Con quién?', q: '¿Qué te hacés hoy?', note: 'Ej.: color nude',
       svcs: [['Semipermanente', '60 min'], ['Esculpidas', '90 min'], ['Kapping', '75 min']] },
-    { id: 'nutri', name: 'Consultorio Vida Sana', rubro: 'Salud', ini: 'VS', accent: '#4B2FE0', dark: '#2E1A9E', accent2: '#FF7A59', okBg: '#ECE8FF', okLine: '#C7BCFF',
+    { id: 'nutri', slug: 'vida-sana', name: 'Consultorio Vida Sana', rubro: 'Salud', ini: 'VS', accent: '#4B2FE0', dark: '#2E1A9E', accent2: '#FF7A59', okBg: '#ECE8FF', okLine: '#C7BCFF',
       staff: ['Lic. Paula Gómez'], label: 'Profesional', q: '¿Qué consulta necesitás?', note: 'Ej.: traigo análisis',
       svcs: [['Primera consulta', '45 min'], ['Control', '30 min'], ['Plan deportivo', '45 min']] }
   ];
@@ -343,6 +352,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   }
 
   function go(name) {
+    if (state.solo && name === 'inicio') name = 'main';
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.dataset.screen === name); });
     var admin = clientScreens.indexOf(name) === -1;
     $$('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.app === 'admin') === admin)); });
@@ -358,7 +368,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       return;
     }
     var app = e.target.closest('[data-app]');
-    if (app) { go(app.dataset.app === 'admin' ? 'agenda' : 'inicio'); return; }
+    if (app) { go(app.dataset.app === 'admin' ? 'agenda' : (state.solo ? 'main' : 'inicio')); return; }
     var mark = e.target.closest('[data-mark]');
     if (mark) { $$('[data-mark]').forEach(function (b) { b.classList.remove('done'); }); mark.classList.add('done'); }
   });
@@ -499,10 +509,23 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 
   function render() {
     renderInicio(); renderBiz(); renderSlots(); renderCancel();
+    $('#admLink').textContent = 'k-len.com.ar/' + biz().slug;
+    $('#admOpen').href = '#/' + biz().slug;
     $('#regSlug').textContent = 'k-len.com.ar/' + slugify($('#regName').value);
   }
-  applyTheme();
-  render();
+  // Enlace propio de cada negocio: #/slug abre solo ese negocio
+  function route() {
+    var slug = location.hash.replace(/^#\/?/, '');
+    var i = BIZ.findIndex(function (b) { return b.slug === slug; });
+    state.solo = i >= 0;
+    $('#phone').classList.toggle('solo', state.solo);
+    $$('.js-home').forEach(function (b) { b.textContent = state.solo ? 'Reservar' : 'Inicio'; });
+    if (state.solo) { state.biz = i; state.pro = 0; state.svc = 0; applyTheme(); document.title = BIZ[i].name + ' · Reservá tu turno'; go('main'); }
+    else { document.title = 'K-len · Demo de turnos online para cualquier negocio'; applyTheme(); go('inicio'); }
+  }
+  window.addEventListener('hashchange', route);
+  $('#exitSolo').onclick = function (e) { e.preventDefault(); history.pushState(null, '', location.pathname); route(); };
+  route();
 })();
 </script>
 </body>
