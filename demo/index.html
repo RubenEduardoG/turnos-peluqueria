@@ -3,59 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demo · App de turnos para peluquería</title>
-<meta name="description" content="Demo navegable de una app de turnos para un peluquero independiente: reservas, lista de espera y panel de cancelación.">
+<title>K-len · Demo de turnos online para cualquier negocio</title>
+<meta name="description" content="Demo navegable de K-len: reservá turnos en barberías, masajes, uñas, consultorios y cualquier negocio con agenda. Lista de espera automática y panel para el negocio.">
+<meta name="theme-color" content="#4B2FE0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F4F2EE;--ink:#141414;--muted:#5E5A55;--soft:#3B3833;--line:#DAD5CD;--line2:#BDB6AB;--card:#FFFFFF;--accent:#1F5F4A;--accent-dark:#143F31;--ok-bg:#E3EFE9;--ok-line:#A9CDBD;--warn-bg:#FBF3E6;--warn-line:#D9B98A;--warn-ink:#6B4F23;--danger:#8A2B1F;--danger-line:#D9B3AC}
+:root{--brand:#4B2FE0;--brand-dark:#2E1A9E;--coral:#FF7A59;--bg:#F6F4FF;--ink:#1A1530;--muted:#5E5878;--soft:#3A3452;--line:#E2DEF2;--line2:#C9C3E0;--card:#FFFFFF;--accent:#4B2FE0;--accent-dark:#2E1A9E;--accent2:#FF7A59;--ok-bg:#ECE8FF;--ok-line:#C7BCFF;--warn-bg:#FFF4EC;--warn-line:#F5C3A6;--warn-ink:#7A3A16;--danger:#B3261E;--danger-line:#E8B4B0}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
-body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#E6E2DB}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#E9E6F5}
 h1,h2,.display{font-family:'Space Grotesk',Inter,sans-serif}
 button{font-family:inherit;cursor:pointer}
 a{color:var(--accent)}
-.top{position:sticky;top:0;z-index:5;background:#141414;color:#F4F2EE;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.top strong{font-size:15px}
-.seg{display:flex;background:#26272A;border-radius:12px;padding:4px;gap:4px}
-.seg button{border:0;border-radius:9px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;background:transparent;color:#C9C3B9}
-.seg button[aria-pressed="true"]{background:#F4F2EE;color:#141414}
+.top{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;letter-spacing:-.5px}
+.logo i{font-style:normal;color:var(--coral)}
+.seg{display:flex;background:#2C2645;border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;border-radius:9px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;background:transparent;color:#CFC8EA}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink)}
 .wrap{display:flex;justify-content:center;padding:24px 12px 48px}
-.phone{width:390px;max-width:100%;min-height:844px;background:var(--bg);border-radius:28px;overflow:hidden;box-shadow:0 0 0 1px #CFC9BF;display:flex;flex-direction:column}
+.phone{width:390px;max-width:100%;min-height:844px;background:var(--bg);border-radius:28px;overflow:hidden;box-shadow:0 0 0 1px #D3CDE8;display:flex;flex-direction:column}
 @media (max-width:440px){.wrap{padding:0}.phone{border-radius:0;box-shadow:none;min-height:calc(100vh - 64px)}}
 .screen{display:none;flex:1;flex-direction:column}
 .screen.on{display:flex}
 .pad{padding:0 20px;display:flex;flex-direction:column;gap:14px;flex:1}
 .head{padding:20px 20px 8px;display:flex;align-items:center;gap:8px}
-.back{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--ink);background:transparent;border:0}
+.back{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:inherit;background:transparent;border:0}
 .step{font-size:15px;color:var(--muted)}
-.h1{margin:0;font-size:26px;font-weight:600;line-height:1.15}
+.h1{margin:0;font-size:26px;font-weight:700;line-height:1.15}
 .sub{margin:0;font-size:15px;color:var(--muted)}
 .small{margin:0;font-size:13px;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.svc{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink)}
-.svc:hover,.svc:focus-visible{border:2px solid var(--accent);padding:17px}
-.svc .n{font-size:18px;font-weight:600;display:block}.svc .d{font-size:14px;color:var(--muted);display:block;margin-top:4px}.svc .p{font-size:17px;font-weight:600}
-.btn{border:0;border-radius:14px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:600;text-decoration:none;width:100%}
+.svc{width:100%;text-align:left;background:var(--card);border:2px solid transparent;border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink)}
+.svc:hover,.svc:focus-visible{border-color:var(--accent)}
+.svc .n{font-size:17px;font-weight:600;display:block}.svc .d{font-size:13px;color:var(--muted);display:block;margin-top:3px}.svc .p{font-size:16px;font-weight:600}
+.btn{border:0;border-radius:16px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:700;text-decoration:none;width:100%}
 .btn.primary{background:var(--accent);color:#fff}
+.btn.cta{background:var(--accent2);color:var(--ink)}
 .btn.dark{background:var(--ink);color:#fff}
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line2)}
-.btn.outline{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.outline{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
 .btn.danger{background:var(--danger);color:#fff}
-.btn.sm{min-height:50px;font-size:15px;border-radius:12px}
+.btn.sm{min-height:50px;font-size:15px;border-radius:14px}
 .foot{padding:16px 20px 24px;background:#fff;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .day,.slot,.opt,.chip{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.day{min-height:64px;border-radius:14px;padding:8px 4px}
-.day span{display:block}.day .t{font-size:13px}.day .b{font-size:18px;font-weight:600;margin-top:2px}
-.day[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.day{min-height:64px;border-radius:16px;padding:8px 4px}
+.day span{display:block}.day .t{font-size:13px}.day .b{font-size:18px;font-weight:700;margin-top:2px;font-family:'Space Grotesk',sans-serif}
+.day[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .slot{min-height:48px;border-radius:12px;font-size:16px;font-weight:600}
-.slot[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.slot[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .label{font-size:15px;font-weight:600;color:var(--muted);margin:0}
 .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
-.field input{min-height:50px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
+.field input,.field select{min-height:50px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
 .check{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.4;color:var(--soft)}
 .check input{width:22px;height:22px;margin:0;accent-color:var(--accent);flex:none}
 .ok{background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;font-weight:600;color:var(--accent-dark)}
@@ -68,8 +71,12 @@ a{color:var(--accent)}
 .big{font-size:30px;font-weight:700}
 .tip{border:1px dashed var(--line2);border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.45;color:var(--soft)}
 .note{margin:0;font-size:13px;border-radius:10px;padding:10px 12px}
-.adm-head{background:#141414;color:#F4F2EE;padding:24px 20px 20px;display:flex;flex-direction:column;gap:14px}
-.stat{background:#26272A;border-radius:12px;padding:10px 12px}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:#C9C3B9}
+.bizhead{background:var(--accent);color:#fff;padding:12px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.bizhead .back{margin-left:-12px}
+.stripes{height:14px}
+.ini{width:58px;height:58px;border-radius:16px;background:var(--accent2);color:var(--ink);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:21px;flex:none}
+.adm-head{background:var(--ink);color:#fff;padding:24px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.stat{background:#2C2645;border-radius:12px;padding:10px 12px}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:#CFC8EA}
 .row{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:14px;align-items:center}
 .row .hh{font-family:'Space Grotesk',Inter,sans-serif;font-size:20px;font-weight:700;width:56px;flex:none}
 .row .who{display:flex;flex-direction:column;gap:2px;flex:1}.row .who b{font-size:16px}.row .who span{font-size:13px;color:var(--muted)}
@@ -86,42 +93,71 @@ a{color:var(--accent)}
 .msg{margin:0;font-size:14px;line-height:1.5;color:var(--soft);background:var(--bg);border-radius:12px;padding:12px;white-space:pre-line}
 .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px}
+.search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:0 14px;min-height:54px;border:1px solid var(--line)}
+.search input{border:0;outline:0;flex:1;font:inherit;font-size:16px;background:transparent;color:var(--ink);min-height:50px}
+.bizcard{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:14px;align-items:center;color:var(--ink)}
+.bizcard:hover,.bizcard:focus-visible{border-color:var(--brand)}
+.bizcard .ini{width:52px;height:52px;font-size:18px}
+.hero{background:var(--brand);color:#fff;padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px;border-radius:0 0 28px 28px}
 .disclaimer{max-width:390px;margin:12px auto 0;font-size:12px;color:var(--muted);text-align:center;padding:0 12px}
 </style>
 </head>
 <body>
 <div class="top">
-  <strong>Demo · Turnos para peluquería</strong>
-  <div class="seg" role="group" aria-label="Elegir app">
-    <button type="button" data-app="cliente" aria-pressed="true">App del cliente</button>
-    <button type="button" data-app="admin" aria-pressed="false">Panel del peluquero</button>
+  <span class="logo">K<i>-</i>len <span style="font-family:Inter;font-weight:500;font-size:13px;color:#CFC8EA;letter-spacing:0">· demo</span></span>
+  <div class="seg" role="group" aria-label="Elegir vista">
+    <button type="button" data-app="cliente" aria-pressed="true">Cliente</button>
+    <button type="button" data-app="admin" aria-pressed="false">Panel del negocio</button>
   </div>
 </div>
 
-<div class="wrap"><div class="phone">
+<div class="wrap"><div class="phone" id="phone">
 
-<!-- 1 · Servicios -->
-<section class="screen on" data-screen="main" aria-label="Elegí un servicio">
-  <header style="padding:28px 20px 20px;display:flex;align-items:center;gap:14px">
-    <div aria-hidden="true" style="width:56px;height:56px;border-radius:16px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">LOGO</div>
-    <div><h1 style="margin:0;font-size:22px">[Nombre de la barbería]</h1><p class="sub" style="font-size:14px">[Dirección]</p></div>
+<!-- 0 · Inicio de la plataforma -->
+<section class="screen on" data-screen="inicio" aria-label="Inicio de K-len">
+  <header class="hero">
+    <span class="logo" style="font-size:24px">K<i>-</i>len</span>
+    <h1 style="margin:0;font-size:28px;line-height:1.1">Reservá tu turno en cualquier negocio</h1>
+    <p style="margin:0;font-size:15px;color:#DCD5FF">Barberías, masajes, uñas, consultorios y más. Sin crear cuenta.</p>
+    <label class="search" style="border:0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="q" placeholder="Buscá un negocio o servicio" aria-label="Buscar negocio o servicio"></label>
   </header>
-  <div class="pad">
-    <h2 class="h1">¿Qué te hacés?</h2>
-    <p class="sub">Elegí un servicio y después el horario.</p>
-    <button type="button" class="svc" data-go="horario" data-svc="Corte · 30 min"><span><span class="n">Corte</span><span class="d">30 min</span></span><span class="p">$ [precio]</span></button>
-    <button type="button" class="svc" data-go="horario" data-svc="Corte + barba · 45 min"><span><span class="n">Corte + barba</span><span class="d">45 min</span></span><span class="p">$ [precio]</span></button>
-    <button type="button" class="svc" data-go="horario" data-svc="Barba · 20 min"><span><span class="n">Barba</span><span class="d">20 min</span></span><span class="p">$ [precio]</span></button>
-    <a class="btn outline sm" href="https://wa.me/" target="_blank" rel="noopener">Consultar por WhatsApp</a>
+  <div class="pad" style="padding-top:18px">
+    <div class="chips" id="rubros" role="group" aria-label="Filtrar por rubro"></div>
+    <div id="bizList" style="display:flex;flex-direction:column;gap:10px"></div>
+    <p class="small" id="noBiz" hidden>No encontramos negocios con esa búsqueda.</p>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;border-radius:18px;margin-bottom:16px">
+      <b style="font-size:16px">¿Tenés un negocio con turnos?</b>
+      <span class="small">Tu propia página de reservas, tu QR y tu panel. Primer mes gratis.</span>
+      <button type="button" class="btn sm" data-go="registro" style="background:var(--coral);color:var(--ink)">Registrá tu negocio</button>
+    </div>
   </div>
-  <nav class="nav" aria-label="Secciones"><button type="button" data-go="main" aria-current="page">Reservar</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio" aria-current="page">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
+</section>
+
+<!-- 1 · Página del negocio -->
+<section class="screen" data-screen="main" aria-label="Elegí un servicio">
+  <header class="bizhead">
+    <button type="button" class="back" data-go="inicio" aria-label="Volver al inicio"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div style="display:flex;align-items:center;gap:14px">
+      <div class="ini js-ini" aria-hidden="true">BM</div>
+      <div><h1 style="margin:0;font-size:23px" class="js-bizname">Negocio</h1><p style="margin:2px 0 0;font-size:14px;opacity:.9" class="js-bizsub">Rubro</p></div>
+    </div>
+  </header>
+  <div class="stripes" id="stripes" hidden></div>
+  <div class="pad" style="padding-top:18px">
+    <h2 class="h1" id="bizQ">¿Qué te hacés?</h2>
+    <div id="staffBox" style="display:flex;flex-direction:column;gap:8px"><p class="label" style="font-size:14px" id="staffLabel">¿Con quién?</p><div class="chips" id="staff"></div></div>
+    <div id="svcList" style="display:flex;flex-direction:column;gap:10px"></div>
+    <a class="btn outline sm" href="https://wa.me/" target="_blank" rel="noopener" style="margin-bottom:16px">Consultar por WhatsApp</a>
+  </div>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
 </section>
 
 <!-- 2 · Día y horario -->
 <section class="screen" data-screen="horario" aria-label="Día y horario">
   <div class="head"><button type="button" class="back" data-go="main" aria-label="Volver"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><span class="step">Paso 2 de 3</span></div>
   <div class="pad">
-    <div><h1 class="h1">Elegí día y horario</h1><p class="sub" id="svcLabel">Corte · 30 min</p></div>
+    <div><h1 class="h1">Elegí día y horario</h1><p class="sub" id="svcLabel"></p></div>
     <div class="grid3" id="days"></div>
     <p class="small" style="margin-top:-6px">Podés reservar hasta 5 días hacia adelante.</p>
     <p class="label">Mañana</p><div class="grid4" id="am"></div>
@@ -136,13 +172,13 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   <div class="head"><button type="button" class="back" data-go="horario" aria-label="Volver"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><span class="step">Paso 3 de 3</span></div>
   <div class="pad">
     <h1 class="h1">Tus datos</h1>
-    <div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:17px" class="js-svc">Corte</b><p class="sub js-when">Domingo 22/11 · 10:30</p></div><b style="font-size:17px">$ [precio]</b></div>
-    <label class="field">Nombre<input type="text" value="Martín" autocomplete="name"></label>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-size:17px" class="js-svc"></b><p class="sub js-when"></p><p class="small js-bizname"></p></div><b style="font-size:17px">$ [precio]</b></div>
+    <label class="field">Nombre<input type="text" value="Sofía" autocomplete="name"></label>
     <label class="field">Teléfono con WhatsApp<input type="tel" value="11 2345 6789" autocomplete="tel"></label>
-    <label class="field">Comentario (opcional)<input type="text" placeholder="Ej.: degradé bajo"></label>
+    <label class="field">Comentario (opcional)<input type="text" id="noteInput" placeholder=""></label>
     <label class="check"><input type="checkbox" checked><span>Acepto que se guarden mi nombre y teléfono para gestionar mis turnos. <a href="#privacidad">Aviso de privacidad</a></span></label>
   </div>
-  <div class="foot"><button type="button" class="btn primary" data-go="misturnos" data-booked="1">Confirmar reserva</button><p class="small" style="text-align:center">No hace falta crear una cuenta.</p></div>
+  <div class="foot"><button type="button" class="btn cta" data-go="misturnos" data-booked="1">Confirmar reserva</button><p class="small" style="text-align:center">No hace falta crear una cuenta.</p></div>
 </section>
 
 <!-- 4 · Mis turnos -->
@@ -151,9 +187,9 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <div class="ok" role="status" id="bookedOk" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>¡Listo! Tu turno quedó reservado.</div>
     <h1 class="h1">Mis turnos</h1>
     <article class="card" style="border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><p class="small js-day">Domingo 22/11</p><span class="display big js-time">10:30</span><p style="margin:0;font-size:15px" class="js-svc">Corte · 30 min</p></div><span class="badge ok2">Confirmado</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><p class="small"><b class="js-bizname" style="color:var(--ink)"></b> · <span class="js-day"></span></p><span class="display big js-time"></span><p style="margin:0;font-size:15px"><span class="js-svc"></span> · <span class="js-pro"></span></p></div><span class="badge ok2">Confirmado</span></div>
       <div class="grid2"><button type="button" class="btn dark sm" data-go="horario">Cambiar horario</button><button type="button" class="btn ghost sm" style="color:var(--danger);border-color:var(--danger-line)" id="cancelBtn">Cancelar</button></div>
-      <p class="small">Podés cambiarlo o cancelarlo hasta [plazo] antes.</p>
+      <p class="small">Podés cambiarlo o cancelarlo hasta [plazo] antes, sin pedir permiso.</p>
     </article>
     <div class="card" style="border-radius:18px;display:flex;flex-direction:column;gap:10px">
       <label style="display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer"><span><b style="font-size:16px;display:block">Avisarme si se libera un turno antes</b><span class="small">Si alguien cancela ese día, te lo ofrecemos primero.</span></span><input type="checkbox" id="earlier" checked style="width:26px;height:26px;accent-color:var(--accent);flex:none"></label>
@@ -161,21 +197,21 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       <p class="note" id="earlierOff" style="color:var(--muted);padding:0" hidden>Al activarlo, el celular te pide permiso para enviarte notificaciones.</p>
     </div>
     <button type="button" class="btn outline sm" data-go="oferta">Ver ejemplo: se liberó un turno antes</button>
-    <div class="tip"><b>Tip:</b> agregá esta página a tu pantalla de inicio para abrirla como una app.</div>
+    <div class="tip"><b>Tip:</b> agregá K-len a tu pantalla de inicio para abrirla como una app.</div>
   </div>
-  <nav class="nav" aria-label="Secciones"><button type="button" data-go="main">Reservar</button><button type="button" data-go="misturnos" aria-current="page">Mis turnos</button></nav>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio">Inicio</button><button type="button" data-go="misturnos" aria-current="page">Mis turnos</button></nav>
 </section>
 
 <!-- 5 · Oferta -->
 <section class="screen" data-screen="oferta" aria-label="Se liberó un turno más temprano">
   <div class="pad" style="padding-top:28px;padding-bottom:24px">
-    <div class="card" style="display:flex;gap:12px"><div aria-hidden="true" style="width:36px;height:36px;border-radius:10px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex:none">LOGO</div><div><p class="small">Notificación · hace 1 min</p><b style="font-size:15px">Se liberó un turno más temprano</b><p style="margin:2px 0 0;font-size:14px;color:var(--soft)">Se liberó un turno hoy a las 11:00. Tenés reservado hoy a las 12:00. ¿Querés adelantarlo?</p></div></div>
+    <div class="card" style="display:flex;gap:12px"><div aria-hidden="true" class="ini js-ini" style="width:36px;height:36px;border-radius:10px;font-size:13px"></div><div><p class="small">K-len · <span class="js-bizname"></span> · hace 1 min</p><b style="font-size:15px">Se liberó un turno más temprano</b><p style="margin:2px 0 0;font-size:14px;color:var(--soft)">Se liberó un turno hoy a las 11:00. Tenés reservado hoy a las 12:00. ¿Querés adelantarlo?</p></div></div>
     <div id="offAsk" style="display:flex;flex-direction:column;gap:18px;flex:1">
-      <h1 class="h1" style="font-size:28px;margin-top:8px">¡Hola, Facundo! ¿Querés venir antes?</h1>
+      <h1 class="h1" style="font-size:28px;margin-top:8px">¡Hola, Sofía! ¿Querés venir antes?</h1>
       <div class="card" style="border-radius:18px;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div><p class="small">Tu turno actual</p><span class="display big" style="color:var(--muted);text-decoration:line-through;font-weight:600">12:00</span></div>
         <div><p class="small" style="color:var(--accent-dark);font-weight:600">Nuevo horario</p><span class="display big" style="color:var(--accent)">11:00</span></div>
-        <span style="grid-column:1/-1;font-size:15px">Hoy · Corte · 30 min</span>
+        <span style="grid-column:1/-1;font-size:15px">Hoy · <span class="js-svc"></span></span>
       </div>
       <p class="sub" style="font-size:14px">Lo guardamos para vos hasta las 10:15. Si no respondés, se le ofrece a otra persona y conservás tu turno de las 12:00.</p>
       <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px"><button type="button" class="btn primary" id="offYes">Sí, adelantar a las 11:00</button><button type="button" class="btn ghost" id="offNo">No, mantener las 12:00</button></div>
@@ -184,33 +220,54 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   </div>
 </section>
 
-<!-- 6 · Agenda del peluquero -->
+<!-- 6 · Registrar negocio -->
+<section class="screen" data-screen="registro" aria-label="Registrá tu negocio">
+  <div class="head"><button type="button" class="back" data-go="inicio" aria-label="Volver"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><span class="step">Registrá tu negocio</span></div>
+  <div class="pad" id="regForm">
+    <h1 class="h1">Tu agenda online en 5 minutos</h1>
+    <p class="sub">Completá los datos y te activamos la cuenta.</p>
+    <label class="field">Nombre del negocio<input type="text" id="regName" value="Estudio Luna"></label>
+    <label class="field">Rubro<select id="regRubro"><option>Barbería</option><option>Peluquería</option><option>Uñas</option><option selected>Estética</option><option>Masajes</option><option>Spa</option><option>Tatuajes</option><option>Salud</option><option>Psicología</option><option>Nutrición</option><option>Entrenamiento</option><option>Clases</option><option>Mascotas</option><option>Otro</option></select></label>
+    <label class="field">WhatsApp del negocio<input type="tel" value="11 5555 0000"></label>
+    <label class="field">Email<input type="email" value="hola@ejemplo.com" autocomplete="email"></label>
+    <div class="card" style="display:flex;flex-direction:column;gap:4px"><span class="small">Tu enlace para compartir</span><b style="font-size:16px;word-break:break-all" id="regSlug"></b><span class="small">También te damos un QR para el mostrador y tus redes.</span></div>
+  </div>
+  <div class="pad" id="regDone" hidden style="padding-top:12px">
+    <div class="ok" role="status">Solicitud enviada. Te avisamos cuando tu negocio esté activo.</div>
+    <p class="sub">Mientras tanto podés cargar tus servicios, profesionales y horarios desde el panel.</p>
+    <button type="button" class="btn primary" data-app="admin">Ver cómo es el panel</button>
+  </div>
+  <div class="foot" id="regFoot"><button type="button" class="btn cta" id="regSend" style="background:var(--coral)">Crear mi cuenta</button><p class="small" style="text-align:center">Primer mes gratis. Después, un abono mensual.</p></div>
+</section>
+
+<!-- 7 · Agenda del negocio -->
 <section class="screen" data-screen="agenda" aria-label="Agenda del día">
   <header class="adm-head">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><span style="font-size:13px;color:#C9C3B9">Hoy</span><h1 style="margin:0;font-size:24px;font-weight:600">Sábado 21/11</h1></div><button type="button" class="btn sm" data-go="cancelar" style="width:auto;min-height:44px;padding:0 14px;background:var(--bg);color:var(--ink);font-size:14px">Bloquear y avisar</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><span style="font-size:13px;color:#CFC8EA"><span class="js-bizname"></span> · Hoy</span><h1 style="margin:0;font-size:24px;font-weight:600">Sábado 21/11</h1></div><button type="button" class="btn sm" data-go="cancelar" style="width:auto;min-height:44px;padding:0 14px;background:#fff;color:var(--ink);font-size:14px">Bloquear y avisar</button></div>
+    <div class="chips" id="admStaff" role="group" aria-label="Ver agenda de"></div>
     <div class="grid3"><div class="stat"><b>5</b><span>turnos</span></div><div class="stat"><b>1</b><span>ofrecido</span></div><div class="stat"><b>$ [—]</b><span>estimado</span></div></div>
   </header>
   <div class="pad" style="padding-top:16px">
     <section class="card" aria-label="Últimos avisos" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <span class="label" style="font-size:13px">Últimos avisos</span>
-      <div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · Corte · dom 22/11 10:00</span></div>
-      <div class="feed"><span class="dot" style="background:#B4542D"></span><span><b>Turno cancelado</b> · Martín canceló hoy 11:00</span></div>
-      <div class="feed"><span class="dot" style="background:#3D5A99"></span><span><b>Turno cambiado</b> · Ana pasó a lun 23/11 16:00</span></div>
+      <div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
+      <div class="feed"><span class="dot" style="background:#C2410C"></span><span><b>Turno cancelado</b> · Martina canceló hoy 11:00</span></div>
+      <div class="feed"><span class="dot" style="background:#1D4ED8"></span><span><b>Turno cambiado</b> · Ana pasó a lun 23/11 16:00</span></div>
     </section>
     <ol class="list">
-      <li class="row" style="flex-direction:column;align-items:stretch;gap:10px"><div style="display:flex;gap:14px;align-items:center"><span class="hh">10:00</span><span class="who"><b>Lucas</b><span>Corte · 30 min</span></span></div><div class="grid2"><button type="button" class="mini" data-mark="done">Realizado</button><button type="button" class="mini" data-mark="noshow">No vino</button></div></li>
-      <li class="row free"><span class="hh">11:00</span><span class="who"><b style="font-size:15px">Libre · ofrecido a Facundo</b><span>Espera respuesta, vence 10:15. Automático.</span></span></li>
-      <li class="row"><span class="hh">12:00</span><span class="who"><b>Facundo</b><span>Corte · 30 min</span></span></li>
+      <li class="row" style="flex-direction:column;align-items:stretch;gap:10px"><div style="display:flex;gap:14px;align-items:center"><span class="hh">10:00</span><span class="who"><b>Lucas</b><span class="js-s0"></span></span></div><div class="grid2"><button type="button" class="mini" data-mark="done">Realizado</button><button type="button" class="mini" data-mark="noshow">No vino</button></div></li>
+      <li class="row free"><span class="hh">11:00</span><span class="who"><b style="font-size:15px">Libre · ofrecido a Sofía</b><span>Espera respuesta, vence 10:15. Automático.</span></span></li>
+      <li class="row"><span class="hh">12:00</span><span class="who"><b>Sofía</b><span class="js-s0"></span></span></li>
       <li style="padding:8px 14px;display:flex;gap:14px;color:var(--muted)"><span style="width:56px">13:00</span><span>Descanso</span></li>
-      <li class="row"><span class="hh">14:00</span><span class="who"><b>Juan</b><span>Corte + barba · 45 min</span></span></li>
-      <li class="row"><span class="hh">15:00</span><span class="who"><b>Nicolás</b><span>Barba · 20 min</span></span></li>
+      <li class="row"><span class="hh">14:00</span><span class="who"><b>Juan</b><span class="js-s1"></span></span></li>
+      <li class="row"><span class="hh">15:00</span><span class="who"><b>Nicolás</b><span class="js-s2"></span></span></li>
     </ol>
-    <button type="button" class="btn ghost sm" style="border-color:var(--ink)">+ Agregar turno a mano</button>
+    <button type="button" class="btn ghost sm" style="border-color:var(--ink);margin-bottom:12px">+ Agregar turno a mano</button>
   </div>
-  <nav class="nav" aria-label="Secciones del panel" style="margin-top:12px"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button">Horarios</button><button type="button">Números</button></nav>
+  <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button">Servicios</button><button type="button">Números</button></nav>
 </section>
 
-<!-- 7 · Bloquear y avisar -->
+<!-- 8 · Bloquear y avisar -->
 <section class="screen" data-screen="cancelar" aria-label="Bloquear y avisar">
   <div class="head"><button type="button" class="back" data-go="agenda" aria-label="Volver a la agenda"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Bloquear y avisar</h1></div>
   <div class="pad" style="gap:22px">
@@ -223,20 +280,20 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   <div class="foot"><button type="button" class="btn danger" data-go="enviar" id="ctaBlock"></button><p class="small" style="text-align:center">Antes de enviar ves el mensaje de cada cliente.</p></div>
 </section>
 
-<!-- 8 · Mensajes a cada cliente -->
+<!-- 9 · Mensajes a cada cliente -->
 <section class="screen" data-screen="enviar" aria-label="Mensajes a cada cliente">
   <div class="head"><button type="button" class="back" data-go="cancelar" aria-label="Volver"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Avisar a los clientes</h1></div>
   <div class="pad">
     <div class="card" role="status"><b style="font-size:16px">Bloqueado: hoy de 14:00 a 20:00</b><p class="sub" style="font-size:14px;margin-top:4px" id="blockedText"></p></div>
     <p style="margin:0;font-size:15px;font-weight:600" id="progress"></p>
     <article class="card" style="border-radius:18px;display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span><b style="font-size:17px;display:block">Juan</b><span class="small">Hoy 14:00 · Corte + barba</span></span><span class="badge warn" id="juanBadge">Pendiente</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-size:17px;display:block">Juan</b><span class="small">Hoy 14:00 · <span class="js-s1"></span></span></span><span class="badge warn" id="juanBadge">Pendiente</span></div>
       <p class="msg" id="msgJuan"></p>
       <span class="small">No tiene notificaciones: mandalo por WhatsApp.</span>
       <button type="button" class="btn primary sm" id="sendJuan">Enviar por WhatsApp</button>
     </article>
     <article class="card" style="border-radius:18px;display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span><b style="font-size:17px;display:block">Nicolás</b><span class="small">Hoy 15:00 · Barba</span></span><span class="badge ok2">Notificación enviada</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b style="font-size:17px;display:block">Nicolás</b><span class="small">Hoy 15:00 · <span class="js-s2"></span></span></span><span class="badge ok2">Notificación enviada</span></div>
       <p class="msg" id="msgNico"></p>
       <button type="button" class="btn outline sm" id="sendNico">Enviar también por WhatsApp</button>
     </article>
@@ -246,14 +303,44 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 </section>
 
 </div></div>
-<p class="disclaimer">Demo con datos de ejemplo: servicios, precios, horarios y nombres son ilustrativos. No guarda ni envía nada.</p>
+<p class="disclaimer">Demo de K-len con datos de ejemplo: negocios, servicios, precios, horarios y nombres son ilustrativos. No guarda ni envía nada.</p>
 
 <script>
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var state = { svc: 'Corte · 30 min', day: 1, slot: '10:30', range: 0, opt: 'elegir', tpl: 0, juan: false };
-  var clientScreens = ['main', 'horario', 'datos', 'misturnos', 'oferta'];
+
+  // Negocios de ejemplo: cada uno con sus colores, servicios y profesionales
+  var BIZ = [
+    { id: 'barberia', name: 'Barbería Martín', rubro: 'Barbería', ini: 'BM', accent: '#1D3FA8', dark: '#132B75', accent2: '#F07035', okBg: '#E6ECFF', okLine: '#B5C4F5', stripes: true,
+      staff: ['Martín', 'Leo'], label: '¿Con qué barbero?', q: '¿Qué te hacés?', note: 'Ej.: degradé bajo',
+      svcs: [['Corte', '30 min'], ['Corte + barba', '45 min'], ['Barba', '20 min']] },
+    { id: 'masajes', name: 'Sol Masajes', rubro: 'Masajes', ini: 'SM', accent: '#0E7C6E', dark: '#08544A', accent2: '#C8F169', okBg: '#E3F7F1', okLine: '#A6DCCF',
+      staff: ['Laura'], label: 'Te atiende', q: '¿Qué masaje querés?', note: 'Ej.: contractura en la espalda',
+      svcs: [['Descontracturante', '60 min'], ['Relajante', '45 min'], ['Piedras calientes', '75 min']] },
+    { id: 'unas', name: 'Mili Nails', rubro: 'Uñas', ini: 'MN', accent: '#B0175A', dark: '#7C0F3F', accent2: '#FFC2D6', okBg: '#FDE7EF', okLine: '#F2B3CA',
+      staff: ['Mili', 'Caro'], label: '¿Con quién?', q: '¿Qué te hacés hoy?', note: 'Ej.: color nude',
+      svcs: [['Semipermanente', '60 min'], ['Esculpidas', '90 min'], ['Kapping', '75 min']] },
+    { id: 'nutri', name: 'Consultorio Vida Sana', rubro: 'Salud', ini: 'VS', accent: '#4B2FE0', dark: '#2E1A9E', accent2: '#FF7A59', okBg: '#ECE8FF', okLine: '#C7BCFF',
+      staff: ['Lic. Paula Gómez'], label: 'Profesional', q: '¿Qué consulta necesitás?', note: 'Ej.: traigo análisis',
+      svcs: [['Primera consulta', '45 min'], ['Control', '30 min'], ['Plan deportivo', '45 min']] }
+  ];
+  var RUBROS = ['Todos', 'Barbería', 'Masajes', 'Uñas', 'Salud'];
+
+  var state = { biz: 0, rubro: 'Todos', q: '', pro: 0, svc: 0, day: 1, slot: '10:30', range: 0, opt: 'elegir', tpl: 0, juan: false };
+  var clientScreens = ['inicio', 'main', 'horario', 'datos', 'misturnos', 'oferta', 'registro'];
+
+  function biz() { return BIZ[state.biz]; }
+  function svcText(i) { var s = biz().svcs[i]; return s[0] + ' · ' + s[1]; }
+  function proName() { var b = biz(); return b.staff.length > 1 && state.pro === 0 ? 'Cualquiera' : b.staff[Math.max(0, b.staff.length > 1 ? state.pro - 1 : 0)]; }
+
+  function applyTheme() {
+    var b = biz(), p = $('#phone').style;
+    p.setProperty('--accent', b.accent); p.setProperty('--accent-dark', b.dark); p.setProperty('--accent2', b.accent2);
+    p.setProperty('--ok-bg', b.okBg); p.setProperty('--ok-line', b.okLine);
+    var st = $('#stripes'); st.hidden = !b.stripes;
+    if (b.stripes) st.style.background = 'repeating-linear-gradient(135deg,' + b.accent + ' 0 14px,#fff 14px 28px,' + b.accent2 + ' 28px 42px,#fff 42px 56px)';
+  }
 
   function go(name) {
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.dataset.screen === name); });
@@ -266,27 +353,72 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]');
     if (t) {
-      if (t.dataset.svc) state.svc = t.dataset.svc;
       if (t.dataset.booked) $('#bookedOk').hidden = false;
       go(t.dataset.go);
       return;
     }
     var app = e.target.closest('[data-app]');
-    if (app) { go(app.dataset.app === 'admin' ? 'agenda' : 'main'); return; }
+    if (app) { go(app.dataset.app === 'admin' ? 'agenda' : 'inicio'); return; }
     var mark = e.target.closest('[data-mark]');
     if (mark) { $$('[data-mark]').forEach(function (b) { b.classList.remove('done'); }); mark.classList.add('done'); }
   });
+
+  function btn(cls, html, pressed, onclick) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.innerHTML = html;
+    if (pressed !== null) b.setAttribute('aria-pressed', String(pressed));
+    b.onclick = onclick; return b;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // Inicio: buscador y rubros
+  $('#q').addEventListener('input', function () { state.q = this.value.trim().toLowerCase(); render(); });
+  function renderInicio() {
+    var r = $('#rubros'); r.textContent = '';
+    RUBROS.forEach(function (x) { r.appendChild(btn('chip', esc(x), state.rubro === x, function () { state.rubro = x; render(); })); });
+    var list = $('#bizList'); list.textContent = ''; var n = 0;
+    BIZ.forEach(function (b, i) {
+      var hay = (b.name + ' ' + b.rubro + ' ' + b.svcs.map(function (s) { return s[0]; }).join(' ')).toLowerCase();
+      if (state.rubro !== 'Todos' && b.rubro !== state.rubro) return;
+      if (state.q && hay.indexOf(state.q) === -1) return;
+      n++;
+      var c = btn('bizcard', '<span class="ini" style="background:' + b.accent + ';color:#fff">' + b.ini + '</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">' + esc(b.name) + '</b><span class="small">' + esc(b.rubro) + ' · ' + esc(b.svcs.map(function (s) { return s[0]; }).slice(0, 2).join(', ')) + '</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>', null, function () {
+        state.biz = i; state.pro = 0; state.svc = 0; applyTheme(); go('main');
+      });
+      list.appendChild(c);
+    });
+    $('#noBiz').hidden = n > 0;
+  }
+
+  // Página del negocio
+  function renderBiz() {
+    var b = biz();
+    $$('.js-bizname').forEach(function (el) { el.textContent = b.name; });
+    $$('.js-bizsub').forEach(function (el) { el.textContent = b.rubro + ' · ' + b.staff.join(' y '); });
+    $$('.js-ini').forEach(function (el) { el.textContent = b.ini; });
+    $('#bizQ').textContent = b.q;
+    $('#staffLabel').textContent = b.label;
+    var st = $('#staff'); st.textContent = '';
+    var opts = b.staff.length > 1 ? ['Cualquiera'].concat(b.staff) : b.staff;
+    opts.forEach(function (x, i) { st.appendChild(btn('chip', esc(x), state.pro === i, function () { state.pro = i; render(); })); });
+    var sl = $('#svcList'); sl.textContent = '';
+    b.svcs.forEach(function (s, i) {
+      sl.appendChild(btn('svc', '<span><span class="n">' + esc(s[0]) + '</span><span class="d">' + esc(s[1]) + '</span></span><span class="p">$ [precio]</span>', null, function () { state.svc = i; go('horario'); }));
+    });
+    $('#noteInput').placeholder = b.note;
+    [0, 1, 2].forEach(function (i) { $$('.js-s' + i).forEach(function (el) { el.textContent = svcText(i); }); });
+    var as = $('#admStaff'); as.textContent = '';
+    if (b.staff.length > 1) {
+      ['Todos'].concat(b.staff).forEach(function (x, i) { var c = btn('chip', esc(x), i === 0, function () { $$('.chip', as).forEach(function (k) { k.setAttribute('aria-pressed', 'false'); }); c.setAttribute('aria-pressed', 'true'); }); c.style.minHeight = '36px'; as.appendChild(c); });
+    }
+    as.hidden = b.staff.length < 2;
+  }
 
   // Horarios
   var days = [['Hoy', 'Sáb 21'], ['Mañana', 'Dom 22'], ['Lunes', '23'], ['Martes', '24'], ['Miércoles', '25'], ['Jueves', '26']];
   var longDays = ['Sábado 21/11', 'Domingo 22/11', 'Lunes 23/11', 'Martes 24/11', 'Miércoles 25/11', 'Jueves 26/11'];
   var am = ['09:00', '09:30', '10:30', '11:00', '11:30', '12:00'];
   var pm = ['14:00', '15:00', '15:30', '16:00', '17:30', '18:00', '18:30', '19:00'];
-  function btn(cls, html, pressed, onclick) {
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = cls; b.innerHTML = html;
-    b.setAttribute('aria-pressed', String(pressed)); b.onclick = onclick; return b;
-  }
   function renderSlots() {
     var d = $('#days'); d.textContent = '';
     days.forEach(function (x, i) {
@@ -296,9 +428,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       var el = $(p[0]); el.textContent = '';
       p[1].forEach(function (s) { el.appendChild(btn('slot', s, state.slot === s, function () { state.slot = s; render(); })); });
     });
-    $('#svcLabel').textContent = state.svc;
+    $('#svcLabel').textContent = svcText(state.svc) + ' · con ' + proName();
     $('#toDatos').textContent = 'Continuar · ' + days[state.day][1] + ' ' + state.slot;
-    $$('.js-svc').forEach(function (el) { el.textContent = state.svc; });
+    $$('.js-svc').forEach(function (el) { el.textContent = svcText(state.svc); });
+    $$('.js-pro').forEach(function (el) { el.textContent = 'con ' + proName(); });
     $$('.js-when').forEach(function (el) { el.textContent = longDays[state.day] + ' · ' + state.slot; });
     $$('.js-day').forEach(function (el) { el.textContent = longDays[state.day]; });
     $$('.js-time').forEach(function (el) { el.textContent = state.slot; });
@@ -319,6 +452,11 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   $('#offYes').onclick = function () { answer(true); };
   $('#offNo').onclick = function () { answer(false); };
 
+  // Registro
+  function slugify(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tu-negocio'; }
+  $('#regName').addEventListener('input', render);
+  $('#regSend').onclick = function () { $('#regForm').hidden = true; $('#regFoot').hidden = true; $('#regDone').hidden = false; };
+
   // Panel de cancelación
   var ranges = [['Desde ahora hasta el cierre', 'Hoy, de 14:00 a 20:00', 2], ['Un rango de horas', 'Elegí día, hora de inicio y fin', 1], ['Días completos o vacaciones', 'Elegí desde qué día hasta qué día', 0]];
   var tpls = [
@@ -331,8 +469,8 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   ];
   function body() { return tpls[state.tpl][1] || $('#customText').value; }
   function fill(text, name, hora) {
-    var link = state.opt === 'elegir' ? 'Elegí otro horario acá: [enlace personal]' : 'Cuando quieras, reservá de nuevo acá: [enlace de la app]';
-    return text.replace(/\{nombre\}/g, name).replace(/\{dia\}/g, 'sábado 21/11').replace(/\{hora\}/g, hora) + '\n' + link;
+    var link = state.opt === 'elegir' ? 'Elegí otro horario acá: [enlace personal]' : 'Cuando quieras, reservá de nuevo acá: [enlace del negocio]';
+    return text.replace(/\{nombre\}/g, name).replace(/\{dia\}/g, 'sábado 21/11').replace(/\{hora\}/g, hora) + '\n— ' + biz().name + '\n' + link;
   }
   $('#customText').addEventListener('input', render);
   $$('[data-opt]').forEach(function (b) { b.onclick = function () { state.opt = b.dataset.opt; render(); }; });
@@ -349,7 +487,6 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     $('#customBox').hidden = state.tpl !== 5;
     $('#preview').textContent = fill(body(), 'Juan', '14:00');
     $('#ctaBlock').textContent = n === 0 ? 'Bloquear' : 'Bloquear y ver los mensajes (' + n + ')';
-    // Pantalla de envío
     $('#blockedText').textContent = '2 turnos suspendidos. ' + (state.opt === 'elegir' ? 'Cada uno recibe un enlace para elegir otro horario.' : 'Se los invita a reservar de nuevo.');
     $('#msgJuan').textContent = fill(body(), 'Juan', '14:00');
     $('#msgNico').textContent = fill(body(), 'Nicolás', '15:00');
@@ -360,7 +497,11 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   $('#sendJuan').onclick = function () { state.juan = true; render(); };
   $('#sendNico').onclick = function () { this.textContent = 'También enviado por WhatsApp'; };
 
-  function render() { renderSlots(); renderCancel(); }
+  function render() {
+    renderInicio(); renderBiz(); renderSlots(); renderCancel();
+    $('#regSlug').textContent = 'k-len.com.ar/' + slugify($('#regName').value);
+  }
+  applyTheme();
   render();
 })();
 </script>
