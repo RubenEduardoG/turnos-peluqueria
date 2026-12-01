@@ -21,7 +21,7 @@ begin
   return jsonb_build_object(
     'negocio', jsonb_build_object(
       'slug', s.slug, 'nombre', s.business_name, 'rubro', s.business_type, 'etiqueta_profesional', s.staff_label, 'direccion', s.address, 'descripcion', s.about,
-      'instagram', s.instagram, 'whatsapp', s.whatsapp_phone, 'logo', s.logo_path,
+      'instagram', s.instagram, 'whatsapp', s.whatsapp_phone, 'logo', s.logo_path, 'portada', s.cover_path,
       'color_principal', s.color_primary, 'color_texto', s.color_ink,
       'reservas_habilitadas', public._shop_open(s), 'zona_horaria', s.timezone,
       'dias_hacia_adelante', s.max_booking_days_ahead, 'permite_mismo_dia', s.allow_same_day,
@@ -54,7 +54,7 @@ end $$;
 create function public.buscar_negocios(p_texto text default null, p_rubro text default null) returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('slug', s.slug, 'nombre', s.business_name, 'rubro', s.business_type,
-                                               'direccion', s.address, 'logo', s.logo_path)
+                                               'direccion', s.address, 'logo', s.logo_path, 'portada', s.cover_path)
                             order by s.business_name), '[]'::jsonb)
   from (select * from shops s
          where public._shop_active(s)

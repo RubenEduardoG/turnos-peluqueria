@@ -117,6 +117,12 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   .side-back{font-weight:600;text-decoration:none}
   .disclaimer{max-width:806px !important}
 }
+.phcover{position:relative;height:130px;border-radius:18px;background:var(--accent) center/cover no-repeat;display:flex;align-items:center;justify-content:center}
+.phlogo{position:absolute;left:16px;bottom:-30px;width:72px;height:72px;border-radius:20px;border:4px solid var(--bg);background:var(--accent2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;color:var(--ink)}
+.upl{position:relative;overflow:hidden;cursor:pointer}.upl input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upl:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.bizhead.has-cover{background-size:cover;background-position:center;min-height:210px;justify-content:flex-end}
+.ini.img{background-size:cover;background-position:center;color:transparent}
 .sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .switch{position:relative;width:52px;height:30px;flex:none}.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.switch span{position:absolute;inset:0;border-radius:999px;background:#C9C3E0;transition:background .15s;pointer-events:none}.switch span::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(22px)}.switch input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .off{opacity:.55}
@@ -314,7 +320,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     </ol>
     <button type="button" class="btn ghost sm" data-go="nuevo" style="border-color:var(--ink);margin-bottom:12px">+ Agregar turno a mano</button>
   </div>
-  <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo">Equipo</button><button type="button">Números</button></nav>
+  <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo">Negocio</button><button type="button">Números</button></nav>
 </section>
 
 <!-- 7b · Turno a mano -->
@@ -343,9 +349,20 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 
 <!-- 7c · Equipo y servicios -->
 <section class="screen" data-screen="equipo" aria-label="Equipo y servicios">
-  <div class="head"><button type="button" class="back" data-go="agenda" aria-label="Volver a la agenda"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Equipo y servicios</h1></div>
+  <div class="head"><button type="button" class="back" data-go="agenda" aria-label="Volver a la agenda"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Mi negocio</h1></div>
   <div class="pad" style="gap:18px;padding-bottom:20px">
     <p class="note" id="eqMsg" role="status" hidden></p>
+    <section style="display:flex;flex-direction:column;gap:10px" aria-label="Fotos del negocio">
+      <h2 style="margin:0;font-size:18px">Fotos</h2>
+      <div class="phcover" id="phCover"><span class="small" id="phCoverEmpty" style="color:#fff;font-weight:600">Sin portada</span>
+        <div class="phlogo" id="phLogo"></div></div>
+      <div class="grid2" style="margin-top:34px">
+        <label class="btn ghost sm upl">Cambiar portada<input type="file" accept="image/png,image/jpeg,image/webp" id="upCover"></label>
+        <label class="btn ghost sm upl">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" id="upLogo"></label>
+      </div>
+      <div class="grid2"><button type="button" class="btn sm" id="rmCover" style="background:transparent;color:var(--danger);min-height:40px" hidden>Quitar portada</button><button type="button" class="btn sm" id="rmLogo" style="background:transparent;color:var(--danger);min-height:40px;grid-column:2" hidden>Quitar foto</button></div>
+      <p class="small">La portada se ve arriba de tu página (ideal horizontal). La foto va en el círculo: tu logo o una foto tuya. JPG, PNG o WebP; la achicamos sola.</p>
+    </section>
     <section style="display:flex;flex-direction:column;gap:10px">
       <h2 style="margin:0;font-size:18px">Profesionales</h2>
       <p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno. Los clientes solo ven lo habilitado.</p>
@@ -369,7 +386,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       </div>
     </section>
   </div>
-  <nav class="nav" aria-label="Secciones del panel"><button type="button" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo" aria-current="page">Equipo</button><button type="button">Números</button></nav>
+  <nav class="nav" aria-label="Secciones del panel"><button type="button" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo" aria-current="page">Negocio</button><button type="button">Números</button></nav>
 </section>
 
 <!-- 8 · Bloquear y avisar -->
@@ -492,7 +509,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       if (state.rubro !== 'Todos' && b.rubro !== state.rubro) return;
       if (state.q && hay.indexOf(state.q) === -1) return;
       n++;
-      var c = btn('bizcard', '<span class="ini" style="background:' + b.accent + ';color:#fff">' + b.ini + '</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">' + esc(b.name) + '</b><span class="small">' + esc(b.rubro) + ' · ' + esc(b.svcs.map(function (s) { return s[0]; }).slice(0, 2).join(', ')) + '</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>', null, function () {
+      var c = btn('bizcard', (b.logo ? '<span class="ini img" style="background-image:url(&quot;' + b.logo + '&quot;)"></span>' : '<span class="ini" style="background:' + b.accent + ';color:#fff">' + b.ini + '</span>') + '<span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">' + esc(b.name) + '</b><span class="small">' + esc(b.rubro) + ' · ' + esc(b.svcs.map(function (s) { return s[0]; }).slice(0, 2).join(', ')) + '</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>', null, function () {
         state.biz = i; state.proIdx = -1; state.svc = 0; applyTheme(); go('main');
       });
       list.appendChild(c);
@@ -677,6 +694,37 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     $('#confDiego').textContent = 'Confirmar a ' + name + ' por WhatsApp'; $('#confDiego').className = 'btn primary sm';
   }
 
+  // Fotos: se achican en el celular antes de subir (máx. 1 MB en el servidor)
+  function processImage(file, W, H, done) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { eqMsg('Elegí una imagen JPG, PNG o WebP.', true); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      c.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      var q = 0.85, out = c.toDataURL('image/webp', q);
+      while (out.length * 0.75 > 1000000 && q > 0.4) { q -= 0.15; out = c.toDataURL('image/webp', q); }
+      done(out);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); eqMsg('No pudimos leer esa imagen. Probá con otra.', true); };
+    img.src = url;
+  }
+  $('#upCover').onchange = function () { var f = this.files[0]; this.value = ''; if (f) processImage(f, 1200, 500, function (d) { biz().cover = d; eqMsg('Portada actualizada. Ya se ve en tu página.'); render(); }); };
+  $('#upLogo').onchange = function () { var f = this.files[0]; this.value = ''; if (f) processImage(f, 400, 400, function (d) { biz().logo = d; eqMsg('Foto actualizada.'); render(); }); };
+  $('#rmCover').onclick = function () { biz().cover = null; eqMsg('Portada quitada.'); render(); };
+  $('#rmLogo').onclick = function () { biz().logo = null; eqMsg('Foto quitada.'); render(); };
+  function renderFotos() {
+    var b = biz(), c = $('#phCover'), l = $('#phLogo');
+    c.style.backgroundImage = b.cover ? 'url("' + b.cover + '")' : ''; $('#phCoverEmpty').hidden = !!b.cover;
+    l.style.backgroundImage = b.logo ? 'url("' + b.logo + '")' : ''; l.textContent = b.logo ? '' : b.ini;
+    $('#rmCover').hidden = !b.cover; $('#rmLogo').hidden = !b.logo;
+    var hd = $('.bizhead');
+    hd.classList.toggle('has-cover', !!b.cover);
+    hd.style.backgroundImage = b.cover ? 'linear-gradient(rgba(10,8,25,.15), rgba(10,8,25,.72)), url("' + b.cover + '")' : '';
+    $$('.ini.js-ini').forEach(function (el) { el.classList.toggle('img', !!b.logo); el.style.backgroundImage = b.logo ? 'url("' + b.logo + '")' : ''; });
+  }
+
   // Equipo y servicios
   function eqMsg(t, bad) { var m = $('#eqMsg'); m.textContent = t; m.hidden = false; m.style.background = bad ? 'var(--warn-bg)' : 'var(--ok-bg)'; m.style.color = bad ? 'var(--warn-ink)' : 'var(--accent-dark)'; clearTimeout(eqMsg.t); eqMsg.t = setTimeout(function () { m.hidden = true; }, 3500); }
   function sw(checked, label, onchange) {
@@ -759,6 +807,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 
   function render() {
     renderEquipo();
+    renderFotos();
     renderNuevo();
     renderInicio(); renderBiz(); renderSlots(); renderCancel();
     $('#admLink').textContent = 'k-len.com.ar/' + biz().slug;

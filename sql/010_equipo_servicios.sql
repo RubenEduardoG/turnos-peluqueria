@@ -1,5 +1,5 @@
 -- =====================================================================
--- 010 · Equipo y servicios desde el panel del dueño
+-- 010 · Equipo, servicios y fotos desde el panel del dueño
 --   * qué servicios hace cada profesional (se guardan explícitos)
 --   * agregar profesionales y servicios
 --   * activar o pausar profesionales y servicios
@@ -113,6 +113,23 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Foto (logo) y portada del negocio. Las imágenes se suben al bucket
+-- `negocios` en la carpeta del negocio; acá sólo se guarda la ruta y se
+-- controla que sea de esa carpeta. null = quitar la foto.
+create function public.admin_fotos(p_logo_path text, p_portada_path text) returns jsonb
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare
+  s public.shops := public._require_owner();
+  v_pref text := s.id::text || '/';
+begin
+  if (p_logo_path is not null and (left(p_logo_path, length(v_pref)) <> v_pref or p_logo_path ~ '\.\.'))
+     or (p_portada_path is not null and (left(p_portada_path, length(v_pref)) <> v_pref or p_portada_path ~ '\.\.')) then
+    raise exception 'RUTA_INVALIDA' using errcode = 'P0001';
+  end if;
+  update shops set logo_path = p_logo_path, cover_path = p_portada_path where id = s.id;
+  return jsonb_build_object('logo', p_logo_path, 'portada', p_portada_path);
+end $$;
+
 -- Todo lo que necesita la pantalla "Equipo y servicios"
 create function public.equipo_y_servicios() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -141,7 +158,8 @@ revoke all on function
   public.admin_crear_servicio(text, int, numeric, uuid[]),
   public.admin_activar_profesional(uuid, boolean),
   public.admin_activar_servicio(uuid, boolean),
-  public.equipo_y_servicios()
+  public.equipo_y_servicios(),
+  public.admin_fotos(text, text)
 from public, anon;
 
 grant execute on function
@@ -150,5 +168,6 @@ grant execute on function
   public.admin_crear_servicio(text, int, numeric, uuid[]),
   public.admin_activar_profesional(uuid, boolean),
   public.admin_activar_servicio(uuid, boolean),
-  public.equipo_y_servicios()
+  public.equipo_y_servicios(),
+  public.admin_fotos(text, text)
 to authenticated;

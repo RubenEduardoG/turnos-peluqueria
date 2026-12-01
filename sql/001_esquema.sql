@@ -50,6 +50,7 @@ create table public.shops (
   about                           text check (about is null or length(about) <= 600),
   instagram                       text check (instagram is null or instagram ~ '^[A-Za-z0-9._]{1,30}$'),
   logo_path                       text check (logo_path is null or length(logo_path) <= 300),
+  cover_path                      text check (cover_path is null or length(cover_path) <= 300),   -- foto de portada
   color_primary                   text not null default '#1F5F4A' check (color_primary ~ '^#[0-9A-Fa-f]{6}$'),
   color_ink                       text not null default '#141414' check (color_ink ~ '^#[0-9A-Fa-f]{6}$'),
   deposit_link                    text check (deposit_link is null or deposit_link ~ '^https://[^\s]+$'),

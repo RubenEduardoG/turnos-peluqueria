@@ -319,5 +319,19 @@ select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])',
 :ADMINB
 select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])', :F1, :S30), 'PROFESIONAL_INVALIDO', 'otro dueño no toca el equipo de A');
 
+\echo '--- 15. Foto y portada del negocio'
+:ADMIN
+select admin_fotos(my_shop_id() || '/logo.webp', my_shop_id() || '/portada.webp') is not null as x \gset
+:ANON
+select t_ok(negocio_bundle('negocio-a') -> 'negocio' ->> 'portada' like '%/portada.webp', 'la portada se ve en la página del negocio');
+select t_ok(negocio_bundle('negocio-a') -> 'negocio' ->> 'logo' like '%/logo.webp', 'y la foto también');
+:ADMIN
+select t_err('select admin_fotos(''otro-negocio/logo.webp'', null)', 'RUTA_INVALIDA', 'no acepta fotos de otra carpeta');
+select t_err(format('select admin_fotos(%L, null)', my_shop_id() || '/../x.webp'), 'RUTA_INVALIDA', 'ni rutas con ..');
+select admin_fotos(null, null) is not null as x \gset
+select t_ok((select cover_path is null and logo_path is null from shops where id = my_shop_id()), 'se pueden quitar');
+:PROF2
+select t_err('select admin_fotos(null, null)', 'NO_AUTORIZADO', 'un profesional no cambia las fotos');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
