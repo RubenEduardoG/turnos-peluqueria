@@ -6,6 +6,7 @@
 <title>K-len · Demo de turnos online para cualquier negocio</title>
 <meta name="description" content="Demo navegable de K-len: reservá turnos en barberías, masajes, uñas, consultorios y cualquier negocio con agenda. Lista de espera automática y panel para el negocio.">
 <meta name="theme-color" content="#4B2FE0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2726%27 fill=%27%234B2FE0%27/%3E%3Cpath d=%27M36 25v50M38 52L66 28%27 stroke=%27%23fff%27 stroke-width=%2710%27 stroke-linecap=%27round%27/%3E%3Cpath d=%27M45 56L66 74%27 stroke=%27%23FF7A59%27 stroke-width=%2710%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%2741%27 cy=%2754%27 r=%276.5%27 fill=%27%23FF7A59%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -95,6 +96,14 @@ a{color:var(--accent)}
 textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px}
 .search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:0 14px;min-height:54px;border:1px solid var(--line)}
 .search input{border:0;outline:0;flex:1;font:inherit;font-size:16px;background:transparent;color:var(--ink);min-height:50px}
+.home{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:40px 24px 24px}
+.home-brand{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
+.home-icon{filter:drop-shadow(0 10px 24px rgba(75,47,224,.28))}
+.home-word{margin:10px 0 0;font-size:46px;font-weight:700;letter-spacing:-1.5px;line-height:1}.home-word i{font-style:normal;color:var(--coral)}
+.home-tag{margin:0;font-size:16px;color:var(--muted)}
+.home-search{width:100%;border:1.5px solid var(--line2);box-shadow:0 6px 20px rgba(26,21,48,.06)}
+.home-search:focus-within{border-color:var(--brand)}
+.home-biz{margin-top:auto;padding-top:24px;font-size:14px;color:var(--muted);text-decoration:none}.home-biz b{color:var(--brand)}
 .bizcard{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:14px;align-items:center;color:var(--ink)}
 .bizcard:hover,.bizcard:focus-visible{border-color:var(--brand)}
 .bizcard .ini{width:52px;height:52px;font-size:18px}
@@ -131,7 +140,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 </head>
 <body>
 <div class="top">
-  <a class="logo" href="../" style="color:#fff;text-decoration:none">K<i>-</i>len <span style="font-family:Inter;font-weight:500;font-size:13px;color:#CFC8EA;letter-spacing:0">· demo</span></a>
+  <a class="logo" href="../" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:8px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg><span>K<i>-</i>len</span> <span style="font-family:Inter;font-weight:500;font-size:13px;color:#CFC8EA;letter-spacing:0">· demo</span></a>
   <div class="seg" role="group" aria-label="Elegir vista">
     <button type="button" data-app="cliente" aria-pressed="true">Cliente</button>
     <button type="button" data-app="admin" aria-pressed="false">Panel del negocio</button>
@@ -159,23 +168,19 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 
 <!-- 0 · Inicio de la plataforma -->
 <section class="screen on" data-screen="inicio" aria-label="Inicio de K-len">
-  <header class="hero">
-    <span class="logo" style="font-size:24px">K<i>-</i>len</span>
-    <h1 style="margin:0;font-size:28px;line-height:1.1">Reservá tu turno en cualquier negocio</h1>
-    <p style="margin:0;font-size:15px;color:#DCD5FF">Barberías, masajes, uñas, consultorios y más. Sin crear cuenta.</p>
-    <label class="search" style="border:0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="q" placeholder="Buscá un negocio o servicio" aria-label="Buscar negocio o servicio"></label>
-  </header>
-  <div class="pad" style="padding-top:18px">
-    <div class="chips" id="rubros" role="group" aria-label="Filtrar por rubro"></div>
-    <div id="bizList" style="display:flex;flex-direction:column;gap:10px"></div>
-    <p class="small" id="noBiz" hidden>No encontramos negocios con esa búsqueda.</p>
-    <div class="card" style="display:flex;flex-direction:column;gap:10px;border-radius:18px;margin-bottom:16px">
-      <b style="font-size:16px">¿Tenés un negocio con turnos?</b>
-      <span class="small">Tu propia página de reservas, tu QR y tu panel. Primer mes gratis.</span>
-      <button type="button" class="btn sm" data-go="registro" style="background:var(--coral);color:var(--ink)">Registrá tu negocio</button>
+  <div class="home">
+    <div class="home-brand">
+      <svg aria-hidden="true" class="home-icon" width="88" height="88" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg>
+      <h1 class="home-word">K<i>-</i>len</h1>
+      <p class="home-tag">Reservá tu turno en segundos</p>
     </div>
+    <label class="search home-search"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="q" placeholder="Buscá un negocio o servicio" aria-label="Buscar negocio o servicio" autocomplete="off"></label>
+    <p class="small" id="homeHint" style="text-align:center">Por ejemplo: corte, masajes, uñas, nutrición</p>
+    <div id="bizList" style="display:flex;flex-direction:column;gap:10px;width:100%"></div>
+    <p class="small" id="noBiz" hidden style="text-align:center">No encontramos negocios con esa búsqueda.</p>
+    <a href="#registro" class="home-biz">¿Tenés un negocio? <b>Registralo gratis</b></a>
   </div>
-  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio" aria-current="page">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
+  <nav class="nav" aria-label="Secciones"><button type="button" data-go="inicio" aria-current="page" class="js-home">Inicio</button><button type="button" data-go="misturnos">Mis turnos</button></nav>
 </section>
 
 <!-- 1 · Página del negocio -->
@@ -501,12 +506,11 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   // Inicio: buscador y rubros
   $('#q').addEventListener('input', function () { state.q = this.value.trim().toLowerCase(); render(); });
   function renderInicio() {
-    var r = $('#rubros'); r.textContent = '';
-    RUBROS.forEach(function (x) { r.appendChild(btn('chip', esc(x), state.rubro === x, function () { state.rubro = x; render(); })); });
     var list = $('#bizList'); list.textContent = ''; var n = 0;
+    $('#homeHint').hidden = !!state.q;
+    if (!state.q) { $('#noBiz').hidden = true; return; }
     BIZ.forEach(function (b, i) {
       var hay = (b.name + ' ' + b.rubro + ' ' + b.svcs.map(function (s) { return s[0]; }).join(' ')).toLowerCase();
-      if (state.rubro !== 'Todos' && b.rubro !== state.rubro) return;
       if (state.q && hay.indexOf(state.q) === -1) return;
       n++;
       var c = btn('bizcard', (b.logo ? '<span class="ini img" style="background-image:url(&quot;' + b.logo + '&quot;)"></span>' : '<span class="ini" style="background:' + b.accent + ';color:#fff">' + b.ini + '</span>') + '<span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">' + esc(b.name) + '</b><span class="small">' + esc(b.rubro) + ' · ' + esc(b.svcs.map(function (s) { return s[0]; }).slice(0, 2).join(', ')) + '</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>', null, function () {
