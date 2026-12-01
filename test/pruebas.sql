@@ -297,5 +297,27 @@ select t_ok((select count(*) from t_h(:S30, 6)) = 0 and (select count(*) from t_
 update shops set max_booking_days_ahead = 30;
 select t_ok(jsonb_array_length(admin_estadisticas(t_d(-1), t_d(30)) -> 'por_profesional') = 2, 'estadísticas por profesional');
 
+\echo '--- 14. Equipo y servicios desde el panel'
+:ADMIN
+select admin_profesional_servicios(:F2, array[:S30, :S60]::uuid[]) is not null as x \gset
+select t_ok((select count(*) from t_h(:S60, 4, :F2)) > 0, 'al habilitarle el servicio de 60, Dos ya tiene horarios');
+select t_err(format('select admin_profesional_servicios(%L, ''{}''::uuid[])', :F2), 'ELEGI_AL_MENOS_UN_SERVICIO', 'no se puede dejar a un profesional sin servicios');
+select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])', :F2, :SB), 'SERVICIO_INVALIDO', 'no acepta servicios de otro negocio');
+select (admin_crear_servicio('Express', 30, 1000, array[:F2]::uuid[]) ->> 'id') as nuevo_svc \gset
+select t_ok((select count(*) from t_h(:'nuevo_svc', 4, :F2)) > 0, 'el servicio nuevo lo hace quien se eligió');
+select t_ok((select count(*) from t_h(:'nuevo_svc', 4)) = 0, 'y no se le suma a quien no se eligió');
+select t_ok((select count(*) from t_h(:S60, 4)) > 0, 'Uno sigue haciendo lo que hacía');
+select (admin_crear_profesional('Tres', array[:S30]::uuid[]) ->> 'id') as nuevo_pro \gset
+select t_ok((select jsonb_array_length(e -> 'servicios') from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') e
+             where e ->> 'id' = :'nuevo_pro') = 1, 'el profesional nuevo tiene sólo su servicio');
+select admin_activar_servicio(:'nuevo_svc', false) is not null as x \gset
+:ANON
+select t_ok(not exists (select 1 from jsonb_array_elements(negocio_bundle('negocio-a') -> 'servicios') e where e ->> 'id' = :'nuevo_svc'),
+            'un servicio pausado no se ofrece a los clientes');
+:PROF2
+select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])', :F2, :S30), 'NO_AUTORIZADO', 'un profesional no cambia los servicios');
+:ADMINB
+select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])', :F1, :S30), 'PROFESIONAL_INVALIDO', 'otro dueño no toca el equipo de A');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

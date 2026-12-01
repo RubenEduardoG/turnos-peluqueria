@@ -117,6 +117,9 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   .side-back{font-weight:600;text-decoration:none}
   .disclaimer{max-width:806px !important}
 }
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.switch{position:relative;width:52px;height:30px;flex:none}.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.switch span{position:absolute;inset:0;border-radius:999px;background:#C9C3E0;transition:background .15s;pointer-events:none}.switch span::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(22px)}.switch input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.off{opacity:.55}
 .disclaimer{max-width:390px;margin:12px auto 0;font-size:12px;color:var(--muted);text-align:center;padding:0 12px}
 </style>
 </head>
@@ -311,7 +314,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     </ol>
     <button type="button" class="btn ghost sm" data-go="nuevo" style="border-color:var(--ink);margin-bottom:12px">+ Agregar turno a mano</button>
   </div>
-  <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button">Servicios</button><button type="button">Números</button></nav>
+  <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo">Equipo</button><button type="button">Números</button></nav>
 </section>
 
 <!-- 7b · Turno a mano -->
@@ -336,6 +339,37 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <button type="button" class="btn ghost sm" data-go="agenda">Volver a la agenda</button>
   </div>
   <div class="foot" id="nvFoot"><button type="button" class="btn primary" id="nvSave">Agendar turno</button></div>
+</section>
+
+<!-- 7c · Equipo y servicios -->
+<section class="screen" data-screen="equipo" aria-label="Equipo y servicios">
+  <div class="head"><button type="button" class="back" data-go="agenda" aria-label="Volver a la agenda"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Equipo y servicios</h1></div>
+  <div class="pad" style="gap:18px;padding-bottom:20px">
+    <p class="note" id="eqMsg" role="status" hidden></p>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:18px">Profesionales</h2>
+      <p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno. Los clientes solo ven lo habilitado.</p>
+      <div id="eqPros" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button type="button" class="btn ghost sm" id="eqAddProBtn">+ Agregar profesional</button>
+      <div class="card" id="eqAddPro" hidden style="display:flex;flex-direction:column;gap:10px">
+        <label class="field">Nombre<input type="text" id="eqProName" placeholder="Ej.: Caro"></label>
+        <span class="small" style="font-weight:600">¿Qué servicios hace?</span><div class="chips" id="eqProSvcs"></div>
+        <div class="grid2"><button type="button" class="btn ghost sm" id="eqProCancel">Cancelar</button><button type="button" class="btn primary sm" id="eqProSave">Agregar</button></div>
+      </div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:18px">Servicios</h2>
+      <div id="eqSvcs" style="display:flex;flex-direction:column;gap:8px"></div>
+      <button type="button" class="btn ghost sm" id="eqAddSvcBtn">+ Agregar servicio</button>
+      <div class="card" id="eqAddSvc" hidden style="display:flex;flex-direction:column;gap:10px">
+        <label class="field">Nombre del servicio<input type="text" id="eqSvcName" placeholder="Ej.: Lavado y peinado"></label>
+        <div class="grid2"><label class="field">Duración<select id="eqSvcDur"><option>15 min</option><option selected>30 min</option><option>45 min</option><option>60 min</option><option>75 min</option><option>90 min</option><option>120 min</option></select></label><label class="field">Precio<input type="text" inputmode="numeric" id="eqSvcPrice" placeholder="$"></label></div>
+        <span class="small" style="font-weight:600">¿Quién lo hace?</span><div class="chips" id="eqSvcPros"></div>
+        <div class="grid2"><button type="button" class="btn ghost sm" id="eqSvcCancel">Cancelar</button><button type="button" class="btn primary sm" id="eqSvcSave">Agregar</button></div>
+      </div>
+    </section>
+  </div>
+  <nav class="nav" aria-label="Secciones del panel"><button type="button" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button" data-go="equipo" aria-current="page">Equipo</button><button type="button">Números</button></nav>
 </section>
 
 <!-- 8 · Bloquear y avisar -->
@@ -398,12 +432,16 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   ];
   var RUBROS = ['Todos', 'Barbería', 'Masajes', 'Uñas', 'Salud'];
 
-  var state = { biz: 0, rubro: 'Todos', q: '', pro: 0, svc: 0, day: 1, slot: '10:30', range: 0, opt: 'elegir', tpl: 0, juan: false };
+  var state = { proIdx: -1, biz: 0, rubro: 'Todos', q: '', pro: 0, svc: 0, day: 1, slot: '10:30', range: 0, opt: 'elegir', tpl: 0, juan: false };
   var clientScreens = ['inicio', 'main', 'horario', 'datos', 'misturnos', 'oferta', 'registro'];
 
   function biz() { return BIZ[state.biz]; }
   function svcText(i) { var s = biz().svcs[i]; return s[0] + ' · ' + s[1]; }
-  function proName() { var b = biz(); return b.staff.length > 1 && state.pro === 0 ? 'Cualquiera' : b.staff[Math.max(0, b.staff.length > 1 ? state.pro - 1 : 0)]; }
+  // Equipo: quién está activo y qué hace cada uno
+  BIZ.forEach(function (b) { b.does = b.staff.map(function () { return b.svcs.map(function (_, i) { return i; }); }); b.proOff = []; b.svcOff = []; });
+  function activePros() { var b = biz(); return b.staff.map(function (_, i) { return i; }).filter(function (i) { return b.proOff.indexOf(i) < 0; }); }
+  function svcsFor(pi) { var b = biz(); var pros = pi >= 0 ? [pi] : activePros(); return b.svcs.map(function (_, i) { return i; }).filter(function (i) { return b.svcOff.indexOf(i) < 0 && pros.some(function (p) { return b.does[p].indexOf(i) >= 0; }); }); }
+  function proName() { var b = biz(), ap = activePros(); if (state.proIdx >= 0) return b.staff[state.proIdx]; return ap.length > 1 ? 'Cualquiera' : b.staff[ap[0]]; }
 
   function applyTheme() {
     var b = biz(), p = $('#phone').style;
@@ -455,7 +493,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       if (state.q && hay.indexOf(state.q) === -1) return;
       n++;
       var c = btn('bizcard', '<span class="ini" style="background:' + b.accent + ';color:#fff">' + b.ini + '</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:16px">' + esc(b.name) + '</b><span class="small">' + esc(b.rubro) + ' · ' + esc(b.svcs.map(function (s) { return s[0]; }).slice(0, 2).join(', ')) + '</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>', null, function () {
-        state.biz = i; state.pro = 0; state.svc = 0; applyTheme(); go('main');
+        state.biz = i; state.proIdx = -1; state.svc = 0; applyTheme(); go('main');
       });
       list.appendChild(c);
     });
@@ -466,24 +504,27 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   function renderBiz() {
     var b = biz();
     $$('.js-bizname').forEach(function (el) { el.textContent = b.name; });
-    $$('.js-bizsub').forEach(function (el) { el.textContent = b.rubro + ' · ' + b.staff.join(' y '); });
+    var ap = activePros();
+    if (state.proIdx >= 0 && ap.indexOf(state.proIdx) < 0) state.proIdx = -1;
+    $$('.js-bizsub').forEach(function (el) { el.textContent = b.rubro + ' · ' + ap.map(function (i) { return b.staff[i]; }).join(' y '); });
     $$('.js-ini').forEach(function (el) { el.textContent = b.ini; });
     $('#bizQ').textContent = b.q;
     $('#staffLabel').textContent = b.label;
     var st = $('#staff'); st.textContent = '';
-    var opts = b.staff.length > 1 ? ['Cualquiera'].concat(b.staff) : b.staff;
-    opts.forEach(function (x, i) { st.appendChild(btn('chip', esc(x), state.pro === i, function () { state.pro = i; render(); })); });
+    var opts = ap.length > 1 ? [-1].concat(ap) : ap;
+    opts.forEach(function (pi) { st.appendChild(btn('chip', esc(pi < 0 ? 'Cualquiera' : b.staff[pi]), ap.length < 2 || state.proIdx === pi, function () { if (ap.length > 1) { state.proIdx = pi; render(); } })); });
     var sl = $('#svcList'); sl.textContent = '';
-    b.svcs.forEach(function (s, i) {
-      sl.appendChild(btn('svc', '<span><span class="n">' + esc(s[0]) + '</span><span class="d">' + esc(s[1]) + '</span></span><span class="p">$ [precio]</span>', null, function () { state.svc = i; go('horario'); }));
+    svcsFor(state.proIdx).forEach(function (i) {
+      var s = b.svcs[i];
+      sl.appendChild(btn('svc', '<span><span class="n">' + esc(s[0]) + '</span><span class="d">' + esc(s[1]) + '</span></span><span class="p">' + esc(s[2] || '$ [precio]') + '</span>', null, function () { state.svc = i; go('horario'); }));
     });
     $('#noteInput').placeholder = b.note;
     [0, 1, 2].forEach(function (i) { $$('.js-s' + i).forEach(function (el) { el.textContent = svcText(i); }); });
     var as = $('#admStaff'); as.textContent = '';
-    if (b.staff.length > 1) {
-      ['Todos'].concat(b.staff).forEach(function (x, i) { var c = btn('chip', esc(x), i === 0, function () { $$('.chip', as).forEach(function (k) { k.setAttribute('aria-pressed', 'false'); }); c.setAttribute('aria-pressed', 'true'); }); c.style.minHeight = '36px'; as.appendChild(c); });
+    if (ap.length > 1) {
+      ['Todos'].concat(ap.map(function (i) { return b.staff[i]; })).forEach(function (x, i) { var c = btn('chip', esc(x), i === 0, function () { $$('.chip', as).forEach(function (k) { k.setAttribute('aria-pressed', 'false'); }); c.setAttribute('aria-pressed', 'true'); }); c.style.minHeight = '36px'; as.appendChild(c); });
     }
-    as.hidden = b.staff.length < 2;
+    as.hidden = ap.length < 2;
   }
 
   // Horarios
@@ -636,7 +677,88 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     $('#confDiego').textContent = 'Confirmar a ' + name + ' por WhatsApp'; $('#confDiego').className = 'btn primary sm';
   }
 
+  // Equipo y servicios
+  function eqMsg(t, bad) { var m = $('#eqMsg'); m.textContent = t; m.hidden = false; m.style.background = bad ? 'var(--warn-bg)' : 'var(--ok-bg)'; m.style.color = bad ? 'var(--warn-ink)' : 'var(--accent-dark)'; clearTimeout(eqMsg.t); eqMsg.t = setTimeout(function () { m.hidden = true; }, 3500); }
+  function sw(checked, label, onchange) {
+    var l = document.createElement('label'); l.className = 'switch';
+    var i = document.createElement('input'); i.type = 'checkbox'; i.checked = checked; i.setAttribute('aria-label', label); i.onchange = function () { onchange(i); };
+    l.appendChild(i); l.appendChild(document.createElement('span')); return l;
+  }
+  var eqNew = { proSvcs: [], svcPros: [] };
+  function renderEquipo() {
+    var b = biz(), P = $('#eqPros'); P.textContent = '';
+    b.staff.forEach(function (name, pi) {
+      var off = b.proOff.indexOf(pi) >= 0;
+      var card = document.createElement('article'); card.className = 'card' + (off ? ' off' : ''); card.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+      var row = document.createElement('div'); row.className = 'sw-row';
+      var t = document.createElement('div'); t.innerHTML = '<b style="font-size:16px;display:block"></b><span class="small"></span>';
+      t.querySelector('b').textContent = name; t.querySelector('span').textContent = off ? 'En pausa: no recibe reservas' : 'Recibe reservas';
+      row.appendChild(t);
+      row.appendChild(sw(!off, 'Activo: ' + name, function (inp) {
+        if (!inp.checked && activePros().length === 1) { inp.checked = true; eqMsg('Tiene que quedar al menos un profesional activo.', true); return; }
+        if (inp.checked) b.proOff = b.proOff.filter(function (x) { return x !== pi; }); else b.proOff.push(pi);
+        render();
+      }));
+      card.appendChild(row);
+      var chips = document.createElement('div'); chips.className = 'chips';
+      b.svcs.forEach(function (sv, si) {
+        var on = b.does[pi].indexOf(si) >= 0;
+        var c = btn('chip', (on ? '✓ ' : '+ ') + esc(sv[0]), on, function () {
+          if (on && b.does[pi].length === 1) { eqMsg(name + ' tiene que hacer al menos un servicio.', true); return; }
+          b.does[pi] = on ? b.does[pi].filter(function (x) { return x !== si; }) : b.does[pi].concat([si]);
+          eqMsg(on ? name + ' ya no ofrece ' + sv[0] + '.' : name + ' ahora ofrece ' + sv[0] + '.');
+          render();
+        });
+        c.style.minHeight = '40px'; c.style.fontSize = '13px';
+        if (on) { c.style.background = 'var(--accent)'; c.style.borderColor = 'var(--accent)'; c.style.color = '#fff'; }
+        chips.appendChild(c);
+      });
+      card.appendChild(chips); P.appendChild(card);
+    });
+    var S = $('#eqSvcs'); S.textContent = '';
+    b.svcs.forEach(function (sv, si) {
+      var off = b.svcOff.indexOf(si) >= 0;
+      var who = b.staff.filter(function (_, pi) { return b.does[pi].indexOf(si) >= 0; });
+      var r = document.createElement('div'); r.className = 'row sw-row' + (off ? ' off' : '');
+      var t = document.createElement('div'); t.className = 'who'; t.innerHTML = '<b></b><span></span>';
+      t.querySelector('b').textContent = sv[0]; t.querySelector('span').textContent = sv[1] + ' · ' + (sv[2] || '$ [precio]') + ' · ' + (who.length ? who.join(', ') : 'nadie lo hace');
+      r.appendChild(t);
+      r.appendChild(sw(!off, 'Ofrecer ' + sv[0], function (inp) {
+        if (inp.checked) b.svcOff = b.svcOff.filter(function (x) { return x !== si; }); else b.svcOff.push(si);
+        eqMsg(inp.checked ? sv[0] + ' vuelve a aparecer para los clientes.' : sv[0] + ' quedó en pausa: los clientes no lo ven.');
+        render();
+      }));
+      S.appendChild(r);
+    });
+    var ps = $('#eqProSvcs'); ps.textContent = '';
+    b.svcs.forEach(function (sv, si) { var on = eqNew.proSvcs.indexOf(si) >= 0; ps.appendChild(btn('chip', esc(sv[0]), on, function () { eqNew.proSvcs = on ? eqNew.proSvcs.filter(function (x) { return x !== si; }) : eqNew.proSvcs.concat([si]); render(); })); });
+    var sp = $('#eqSvcPros'); sp.textContent = '';
+    b.staff.forEach(function (n, pi) { var on = eqNew.svcPros.indexOf(pi) >= 0; sp.appendChild(btn('chip', esc(n), on, function () { eqNew.svcPros = on ? eqNew.svcPros.filter(function (x) { return x !== pi; }) : eqNew.svcPros.concat([pi]); render(); })); });
+  }
+  $('#eqAddProBtn').onclick = function () { eqNew.proSvcs = biz().svcs.map(function (_, i) { return i; }); $('#eqAddPro').hidden = false; this.hidden = true; render(); $('#eqProName').focus(); };
+  $('#eqProCancel').onclick = function () { $('#eqAddPro').hidden = true; $('#eqAddProBtn').hidden = false; };
+  $('#eqProSave').onclick = function () {
+    var n = $('#eqProName').value.trim(), b = biz();
+    if (!n) { eqMsg('Escribí el nombre del profesional.', true); return; }
+    if (!eqNew.proSvcs.length) { eqMsg('Elegí al menos un servicio.', true); return; }
+    b.staff.push(n); b.does.push(eqNew.proSvcs.slice());
+    $('#eqProName').value = ''; $('#eqAddPro').hidden = true; $('#eqAddProBtn').hidden = false;
+    eqMsg(n + ' ya aparece para que los clientes lo elijan.'); render();
+  };
+  $('#eqAddSvcBtn').onclick = function () { eqNew.svcPros = activePros(); $('#eqAddSvc').hidden = false; this.hidden = true; render(); $('#eqSvcName').focus(); };
+  $('#eqSvcCancel').onclick = function () { $('#eqAddSvc').hidden = true; $('#eqAddSvcBtn').hidden = false; };
+  $('#eqSvcSave').onclick = function () {
+    var n = $('#eqSvcName').value.trim(), b = biz(), pr = $('#eqSvcPrice').value.replace(/\D/g, '');
+    if (!n) { eqMsg('Escribí el nombre del servicio.', true); return; }
+    if (!eqNew.svcPros.length) { eqMsg('Elegí quién lo hace.', true); return; }
+    b.svcs.push([n, $('#eqSvcDur').value, pr ? '$ ' + Number(pr).toLocaleString('es-AR') : '']);
+    var si = b.svcs.length - 1; eqNew.svcPros.forEach(function (pi) { b.does[pi].push(si); });
+    $('#eqSvcName').value = ''; $('#eqSvcPrice').value = ''; $('#eqAddSvc').hidden = true; $('#eqAddSvcBtn').hidden = false;
+    eqMsg(n + ' ya aparece en tu página de reservas.'); render();
+  };
+
   function render() {
+    renderEquipo();
     renderNuevo();
     renderInicio(); renderBiz(); renderSlots(); renderCancel();
     $('#admLink').textContent = 'k-len.com.ar/' + biz().slug;
@@ -651,7 +773,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     state.solo = i >= 0;
     $('#phone').classList.toggle('solo', state.solo);
     $$('.js-home').forEach(function (b) { b.textContent = state.solo ? 'Reservar' : 'Inicio'; });
-    if (state.solo) { state.biz = i; state.pro = 0; state.svc = 0; applyTheme(); document.title = BIZ[i].name + ' · Reservá tu turno'; go('main'); }
+    if (state.solo) { state.biz = i; state.proIdx = -1; state.svc = 0; applyTheme(); document.title = BIZ[i].name + ' · Reservá tu turno'; go('main'); }
     else { document.title = 'K-len · Demo de turnos online para cualquier negocio'; applyTheme(); go('inicio'); }
   }
   try { if (window.self !== window.top) document.body.classList.add('embed'); } catch (e) { document.body.classList.add('embed'); }
