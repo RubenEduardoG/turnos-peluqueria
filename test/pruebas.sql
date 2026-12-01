@@ -333,5 +333,29 @@ select t_ok((select cover_path is null and logo_path is null from shops where id
 :PROF2
 select t_err('select admin_fotos(null, null)', 'NO_AUTORIZADO', 'un profesional no cambia las fotos');
 
+\echo '--- 16. Caja: cobros y resumen'
+:ADMIN
+select admin_cobrar_turno(:'pasado', 500, 'efectivo') is not null as x \gset
+select admin_crear_turno(:F2, :S30, date_trunc('minute', now()) - interval '2 hours', 'Eva', '5491100000013', null, true) ->> 'turno_id' as pasado2 \gset
+select admin_cobrar_turno(:'pasado2', 800, 'transferencia') is not null as x \gset
+select admin_resumen_caja(t_d(-1), t_d(0)) as caja \gset
+select t_ok((:'caja'::jsonb ->> 'total')::numeric = 1300 and (:'caja'::jsonb ->> 'cobros')::int = 2, 'el resumen suma lo cobrado: $1300 en 2 cobros');
+select t_ok((:'caja'::jsonb ->> 'ticket_promedio')::numeric = 650, 'ticket promedio $650');
+select t_ok(jsonb_array_length(:'caja'::jsonb -> 'por_medio') = 2 and jsonb_array_length(:'caja'::jsonb -> 'por_profesional') = 2, 'separa por medio y por profesional');
+select admin_cobrar_turno(:'pasado', 600, 'mercado_pago') is not null as x \gset
+select t_ok((admin_resumen_caja(t_d(-1), t_d(0)) ->> 'total')::numeric = 1400 and (admin_resumen_caja(t_d(-1), t_d(0)) ->> 'cobros')::int = 2,
+            'cobrar de nuevo corrige el cobro, no lo duplica');
+select t_ok((select status from agenda where id = :'pasado2') = 'completed', 'cobrar marca el turno como realizado');
+select t_err(format('select admin_cobrar_turno(%L, 100, ''bitcoin'')', :'pasado'), 'MEDIO_INVALIDO', 'medio de pago desconocido');
+select t_err(format('select admin_cobrar_turno(%L, -5, ''efectivo'')', :'pasado'), 'MONTO_INVALIDO', 'monto inválido');
+select admin_crear_turno(:F1, :S30, t_at('16:00', 4), 'Futuro', '5491100000099') ->> 'turno_id' as futuro \gset
+select t_err(format('select admin_cobrar_turno(%L, 500, ''efectivo'')', :'futuro'), 'TURNO_AUN_NO_EMPEZO', 'no se cobra un turno que no empezó');
+:PROF2
+select t_ok((admin_cobrar_turno(:'pasado2', 900, 'efectivo') ->> 'monto')::numeric = 900, 'un profesional cobra sus propios turnos');
+select t_err(format('select admin_cobrar_turno(%L, 500, ''efectivo'')', :'pasado'), 'NO_AUTORIZADO', 'pero no los de otro');
+select t_err('select admin_resumen_caja(current_date, current_date)', 'NO_AUTORIZADO', 'y no ve la caja del negocio');
+:ADMINB
+select t_ok((admin_resumen_caja(t_d(-1), t_d(0)) ->> 'total')::numeric = 0, 'otro negocio no ve esta plata');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
