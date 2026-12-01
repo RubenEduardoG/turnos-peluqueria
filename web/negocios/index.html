@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-len · Turnos online para tu negocio</title>
+<meta name="description" content="K-len: tu página de reservas online para barberías, peluquerías, uñas, masajes, consultorios y cualquier negocio con turnos. Lista de espera automática, avisos por WhatsApp y sin que tus clientes descarguen nada.">
+<meta name="theme-color" content="#4B2FE0">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2726%27 fill=%27%234B2FE0%27/%3E%3Cpath d=%27M36 25v50M38 52L66 28%27 stroke=%27%23fff%27 stroke-width=%2710%27 stroke-linecap=%27round%27/%3E%3Cpath d=%27M45 56L66 74%27 stroke=%27%23FF7A59%27 stroke-width=%2710%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%2741%27 cy=%2754%27 r=%276.5%27 fill=%27%23FF7A59%27/%3E%3C/svg%3E">
+<meta property="og:title" content="K-len · Turnos online para tu negocio">
+<meta property="og:description" content="Tus clientes reservan solos, 24 horas. Vos atendés.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#4B2FE0;--brand-dark:#2E1A9E;--coral:#FF7A59;--ink:#1A1530;--muted:#5E5878;--bg:#F6F4FF;--line:#E2DEF2;--card:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.5}
+h1,h2,h3,.logo{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em}
+a{color:var(--brand)}
+.wrap{max-width:1140px;margin:0 auto;padding:0 20px}
+.logo{font-weight:700;font-size:24px;color:var(--ink);text-decoration:none}
+.logo i{font-style:normal;color:var(--coral)}
+/* nav */
+.nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
+.nav ul{list-style:none;margin:0;padding:0;display:flex;gap:28px}
+.nav ul a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.nav ul a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:14px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--brand);color:#fff}.btn.primary:hover{background:var(--brand-dark)}
+.btn.coral{background:var(--coral);color:var(--ink)}.btn.coral:hover{background:#FF9475}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}.btn.ghost:hover{border-color:var(--brand)}
+.btn.light{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
+.btn.sm{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px}
+/* hero */
+.hero{background:var(--brand);color:#fff;overflow:hidden}
+.hero .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:48px;padding-top:64px;padding-bottom:64px}
+.hero-txt{flex:1 1 440px;display:flex;flex-direction:column;gap:22px}
+.pill{align-self:flex-start;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.hero h1{margin:0;font-size:clamp(38px,5.4vw,62px);line-height:1.04}
+.hero h1 span{color:#FFC7B5}
+.hero p.lead{margin:0;font-size:19px;color:#DCD5FF;max-width:520px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px}
+.hero .checks{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;list-style:none;font-size:15px;color:#E8E3FF}
+.hero .checks li{display:flex;align-items:center;gap:8px}
+.device{flex:0 1 360px;margin:0 auto;background:var(--ink);border-radius:44px;padding:12px;box-shadow:0 30px 60px rgba(20,10,60,.35)}
+.device iframe{display:block;width:100%;height:700px;border:0;border-radius:34px;background:var(--bg)}
+/* sections */
+section{padding:88px 0}
+.eyebrow{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);margin:0 0 10px}
+h2{font-size:clamp(30px,3.6vw,44px);line-height:1.1;margin:0 0 14px}
+.intro{font-size:18px;color:var(--muted);max-width:640px;margin:0 0 44px}
+.rubros{padding:28px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.rubros .wrap{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.tag{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.step{background:var(--bg);border-radius:24px;padding:28px}
+.num{width:44px;height:44px;border-radius:14px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-weight:700;font-size:20px;margin-bottom:18px}
+.step h3,.feat h3{margin:0 0 8px;font-size:21px}
+.step p,.feat p{margin:0;color:var(--muted);font-size:16px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.feat{border:1px solid var(--line);border-radius:24px;padding:26px;background:#fff}
+.feat .ic{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.feat.star{background:var(--ink);color:#fff;border-color:var(--ink)}.feat.star p{color:#CFC8EA}
+.split{display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.split > div{flex:1 1 420px}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.list li{display:flex;gap:12px;font-size:17px}
+.list svg{flex:none;margin-top:3px}
+.mock{background:var(--bg);border-radius:28px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.bubble{background:#fff;border-radius:18px;padding:16px 18px;font-size:15px;box-shadow:0 1px 0 var(--line)}
+.bubble b{display:block;margin-bottom:4px}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:stretch}
+.plan{border:1.5px solid var(--line);border-radius:28px;padding:30px;display:flex;flex-direction:column;gap:16px;background:#fff}
+.plan.hot{border:2px solid var(--brand);box-shadow:0 20px 40px rgba(75,47,224,.12)}
+.plan h3{margin:0;font-size:24px}
+.price{font-family:'Space Grotesk';font-size:40px;font-weight:700;line-height:1}
+.price small{font-size:16px;color:var(--muted);font-weight:500;font-family:Inter}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:15px;flex:1}
+.plan li{display:flex;gap:10px}
+.badge{align-self:flex-start;background:var(--coral);color:var(--ink);font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px}
+.faq{max-width:780px}
+details{border-bottom:1px solid var(--line);padding:20px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:24px;line-height:1;color:var(--brand)}
+details[open] summary::after{content:"–"}
+details p{margin:12px 0 0;color:var(--muted);font-size:16px}
+.final{background:var(--ink);color:#fff;text-align:center}
+.final h2{color:#fff}
+.final p{color:#CFC8EA;font-size:18px;margin:0 auto 30px;max-width:560px}
+.final .ctas{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+footer{padding:32px 0;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.menu-btn{display:none;width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);align-items:center;justify-content:center;cursor:pointer}
+.mmenu{display:flex;flex-direction:column;padding:8px 20px 20px;border-top:1px solid var(--line);background:#fff}
+.mmenu a:not(.btn){padding:14px 0;font-size:18px;font-weight:600;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+[hidden]{display:none !important}
+@media (max-width:820px){
+  .nav ul{display:none}.menu-btn{display:inline-flex}
+  section{padding:56px 0}.intro{margin-bottom:28px;font-size:17px}
+  .hero .wrap{padding-top:36px;gap:36px}.hero p.lead{font-size:17px}
+  .hero .ctas .btn{flex:1 1 100%}
+  .device{max-width:330px;border-radius:38px;padding:10px}.device iframe{height:580px;border-radius:30px}
+  .feats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .feat{padding:16px;border-radius:18px}.feat .ic{width:38px;height:38px;border-radius:11px;margin-bottom:10px}.feat .ic svg{width:20px;height:20px}
+  .feat h3{font-size:16px;margin-bottom:4px}.feat p{font-size:13.5px}
+  .feat.star{grid-column:1/-1}
+  .steps{gap:12px}.step{padding:20px}.num{margin-bottom:12px}
+  .plan{padding:24px}
+}
+@media (min-width:821px){.mmenu{display:none !important}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="/negocios/" style="display:inline-flex;align-items:center;gap:10px"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg><span>K<i>-</i>len</span></a>
+    <nav aria-label="Secciones"><ul>
+      <li><a href="#como">Cómo funciona</a></li>
+      <li><a href="#funciones">Funciones</a></li>
+      <li><a href="#precios">Precios</a></li>
+      <li><a href="#preguntas">Preguntas</a></li>
+    </ul></nav>
+    <div style="display:flex;gap:8px;align-items:center"><a class="btn primary sm" href="/">Probar K-len</a><button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mmenu" aria-label="Abrir menú"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  </div>
+  <nav id="mmenu" class="mmenu" aria-label="Menú" hidden>
+    <a href="#como">Cómo funciona</a><a href="#funciones">Funciones</a><a href="#precios">Precios</a><a href="#preguntas">Preguntas</a><a href="/#/registro" class="btn coral" style="margin-top:8px">Empezá gratis</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div class="hero-txt">
+      <span class="pill">Turnos online para cualquier negocio</span>
+      <h1>Tus clientes reservan solos. <span>Vos atendés.</span></h1>
+      <p class="lead">Tu página de reservas con tus colores, tu enlace y tu QR. Lista de espera automática, avisos por WhatsApp y cero llamadas para pedir turno.</p>
+      <div class="ctas">
+        <a class="btn coral" href="/#/registro">Empezá gratis</a>
+        <a class="btn light" href="/">Probar la app</a>
+      </div>
+      <ul class="checks">
+        <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFC7B5" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Primer mes gratis</li>
+        <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFC7B5" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sin tarjeta</li>
+        <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFC7B5" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tus clientes no descargan nada</li>
+      </ul>
+    </div>
+    <div class="device"><iframe src="/" title="Demo de K-len: buscá un negocio y reservá" loading="lazy"></iframe></div>
+  </div>
+</section>
+
+<div class="rubros" aria-label="Rubros">
+  <div class="wrap">
+    <span class="tag">Barberías</span><span class="tag">Peluquerías</span><span class="tag">Uñas</span><span class="tag">Estética</span><span class="tag">Cejas y pestañas</span><span class="tag">Masajes</span><span class="tag">Spa</span><span class="tag">Tatuajes</span><span class="tag">Consultorios</span><span class="tag">Psicología</span><span class="tag">Nutrición</span><span class="tag">Kinesiología</span><span class="tag">Entrenamiento</span><span class="tag">Clases</span><span class="tag">Mascotas</span>
+  </div>
+</div>
+
+<section id="como">
+  <div class="wrap">
+    <p class="eyebrow">Cómo funciona</p>
+    <h2>Listo en tres pasos</h2>
+    <p class="intro">No necesitás saber nada de tecnología. Si usás WhatsApp, podés usar K-len.</p>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>Registrás tu negocio</h3><p>Cargás tus servicios, precios, horarios y, si trabajan varios, a cada profesional.</p></div>
+      <div class="step"><div class="num">2</div><h3>Compartís tu enlace</h3><p>Lo ponés en Instagram, en WhatsApp Business y en el mostrador con tu QR.</p></div>
+      <div class="step"><div class="num">3</div><h3>Te llegan las reservas</h3><p>Tus clientes eligen día y horario libre. Vos recibís un aviso por cada reserva, cambio o cancelación.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="funciones" style="background:var(--bg)">
+  <div class="wrap">
+    <p class="eyebrow">Funciones</p>
+    <h2>Todo lo que necesita tu agenda</h2>
+    <p class="intro">Pensado para negocios que atiende su dueño o un equipo chico.</p>
+    <div class="feats">
+      <article class="feat star">
+        <div class="ic" style="background:var(--coral)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1530" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg></div>
+        <h3>Lista de espera automática</h3><p>Si alguien cancela, K-len le ofrece el horario a quien quería venir antes. Si no responde a tiempo, pasa al siguiente. Vos no hacés nada.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+        <h3>Reservas las 24 horas</h3><p>Tus clientes ven solo los horarios libres, actualizados en vivo. Nunca se superponen dos turnos.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><path d="M17 3l4 4-4 4"/><path d="M3 11V9a2 2 0 0 1 2-2h16"/><path d="M7 21l-4-4 4-4"/><path d="M21 13v2a2 2 0 0 1-2 2H3"/></svg></div>
+        <h3>Cambian el turno solos</h3><p>El cliente reprograma o cancela desde su enlace, sin llamarte y sin que tengas que aprobar nada.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div>
+        <h3>Bloquear y avisar</h3><p>¿Surgió un imprevisto? Bloqueás el horario, elegís un mensaje y cada cliente recibe el suyo, con su nombre, por notificación o WhatsApp.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg></div>
+        <h3>Varios profesionales</h3><p>Cada uno con su agenda y sus servicios. El cliente elige con quién o deja que le toque cualquiera.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
+        <h3>Tu página, tus colores</h3><p>Tu logo, tus colores, tu enlace y tu QR. Tus clientes la agregan al celular como si fuera tu propia app.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
+        <h3>Números del negocio</h3><p>Turnos del día, ausencias, caja estimada y lo que trabajó cada profesional.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg></div>
+        <h3>Seña opcional</h3><p>Pedí una seña con tu link de Mercado Pago para los servicios que quieras. Menos ausencias.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.8z"/></svg></div>
+        <h3>Fidelidad</h3><p>Premiá a tus clientes: cada cierta cantidad de visitas, un beneficio. El contador lo ven en su turno.</p>
+      </article>
+      <article class="feat">
+        <div class="ic" style="background:#ECE8FF"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+        <h3>Turnos que te piden por mensaje</h3><p>¿Te pidieron uno por WhatsApp o en persona? Lo cargás en segundos, el horario se bloquea y le mandás la confirmación desde tu WhatsApp con un toque.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow">Para tus clientes</p>
+      <h2>Reservar es más fácil que mandar un mensaje</h2>
+      <ul class="list">
+        <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No descargan ninguna app ni crean cuenta.</li>
+        <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Eligen servicio, profesional, día y hora en menos de un minuto.</li>
+        <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Pueden pedir que les avisen si se libera un turno antes.</li>
+        <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Su teléfono nunca se muestra en público.</li>
+      </ul>
+    </div>
+    <div class="mock" aria-label="Ejemplo de aviso al cliente">
+      <div class="bubble"><b>Se liberó un turno más temprano</b>Hola Sofía, se liberó un turno hoy a las 11:00. Tenés reservado a las 12:00. ¿Querés adelantarlo?</div>
+      <div class="bubble" style="align-self:flex-end;background:var(--brand);color:#fff">Sí, adelantar a las 11:00</div>
+      <div class="bubble"><b>¡Listo!</b>Te esperamos a las 11:00. Tu turno de las 12:00 quedó libre para otra persona.</div>
+    </div>
+  </div>
+</section>
+
+<section id="precios" style="background:var(--bg)">
+  <div class="wrap">
+    <p class="eyebrow">Precios</p>
+    <h2>Un abono mensual, sin comisiones por turno</h2>
+    <p class="intro">Primer mes gratis en todos los planes. Pagás en pesos y das de baja cuando quieras.</p>
+    <div class="prices">
+      <div class="plan">
+        <h3>Solo</h3>
+        <span class="price">$ [precio] <small>/ mes</small></span>
+        <span style="color:var(--muted)">Para quien atiende solo.</span>
+        <ul>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>1 profesional</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reservas ilimitadas</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Lista de espera automática</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tu enlace y tu QR</li>
+        </ul>
+        <a class="btn ghost" href="/#/registro">Empezar gratis</a>
+      </div>
+      <div class="plan hot">
+        <span class="badge">El más elegido</span>
+        <h3>Equipo</h3>
+        <span class="price">$ [precio] <small>/ mes</small></span>
+        <span style="color:var(--muted)">Para locales con varios profesionales.</span>
+        <ul>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Hasta 4 profesionales</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Todo lo del plan Solo</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Agenda y números por profesional</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Profesional adicional: $ [precio]</li>
+        </ul>
+        <a class="btn primary" href="/#/registro">Empezar gratis</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="preguntas">
+  <div class="wrap faq">
+    <p class="eyebrow">Preguntas frecuentes</p>
+    <h2>Lo que nos preguntan</h2>
+    <details><summary>¿Mis clientes tienen que descargar una app?</summary><p>No. Entran desde tu enlace o tu QR y reservan desde el navegador. Si quieren, la agregan a la pantalla de inicio y queda como una app con tu nombre.</p></details>
+    <details><summary>¿Funciona con WhatsApp?</summary><p>Sí. Los avisos a tus clientes salen con un botón que abre WhatsApp con el mensaje ya escrito, desde tu propio número. No usamos métodos no oficiales que pongan en riesgo tu cuenta.</p></details>
+    <details><summary>¿Cómo me entero de las reservas?</summary><p>Te llega una notificación al celular por cada reserva, cambio o cancelación, y lo ves todo en tu panel del día.</p></details>
+    <details><summary>¿Qué pasa si un cliente cancela?</summary><p>El horario se ofrece automáticamente a quien había pedido venir antes. Si nadie lo toma, vuelve a quedar libre para reservar.</p></details>
+    <details><summary>¿Sirve para mi rubro?</summary><p>Si trabajás con turnos, sí: barberías, peluquerías, uñas, estética, masajes, consultorios, entrenamiento, clases, mascotas y más.</p></details>
+    <details><summary>¿Mis datos y los de mis clientes están seguros?</summary><p>Tu panel se abre solo con tu email y tu contraseña. Cada negocio ve solo sus propios turnos, clientes y caja. Los teléfonos nunca se muestran en público y no guardamos datos de tarjetas: las señas van por tu link de pago.</p></details>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Dejá de dar turnos por mensaje</h2>
+    <p>Probá K-len un mes gratis. Si no te sirve, no pagás nada.</p>
+    <div class="ctas">
+      <a class="btn coral" href="/#/registro">Registrá tu negocio</a>
+      <a class="btn light" href="/">Probar la app</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="/negocios/" style="font-size:20px;display:inline-flex;align-items:center;gap:8px"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg><span>K<i>-</i>len</span></a>
+    <span>Turnos online para cualquier negocio · Hecho en Argentina</span>
+    <span><a href="#preguntas">Preguntas</a> · <a href="/">Demo</a></span>
+  </div>
+</footer>
+<script>
+(function () {
+  var b = document.getElementById('menuBtn'), m = document.getElementById('mmenu');
+  b.addEventListener('click', function () { var open = m.hidden; m.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
+  m.addEventListener('click', function (e) { if (e.target.closest('a')) { m.hidden = true; b.setAttribute('aria-expanded', 'false'); } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Sólo lo necesario para publicar las funciones con la CLI de Supabase.
+[functions.enviar-avisos]
+# La llama pg_cron con un secreto propio (AVISOS_SECRETO), no con un usuario.
+verify_jwt = false

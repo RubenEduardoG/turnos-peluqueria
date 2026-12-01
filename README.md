@@ -21,6 +21,7 @@ sql/                         migraciones numeradas; se pegan EN ORDEN en el edit
   009_tareas_programadas.sql pg_cron                                        ← se prueba en Supabase
   010_equipo_servicios.sql  qué servicios hace cada profesional, altas, pausas y fotos
   011_caja.sql               cobrar turnos y resumen de la plata que ingresó
+  012_avisos_push.sql        cron que manda los push (se prueba en Supabase)
 test/
   correr_pruebas.sh          base limpia + shim + migraciones + pruebas + concurrencia
   supabase_shim.sql          simula auth.uid() y los roles de Supabase
@@ -96,3 +97,22 @@ Cubre registro, aprobación, vencimiento y suspensión; seguridad de anon; dispo
 - Los teléfonos de los clientes nunca salen por funciones públicas.
 - La clave `service_role` y el keystore de Android nunca van al repo ni a `config.js`.
 - Repo público: antes de usar datos reales, mover `respaldo-semanal.yml` a un repo privado o desactivarlo.
+
+## App real (carpeta `web/`)
+
+PWA sin build, lista para Cloudflare Pages y Play Store (TWA):
+
+```
+web/
+  index.html  styles.css  config.js     ← config.js: URL y clave anon de Supabase, VAPID pública
+  app.js        cliente: inicio con buscador, página de cada negocio, reservar, Mis turnos, ofertas
+  panel.js      panel del negocio (email + contraseña), turno a mano, cobrar, bloquear y avisar,
+                Mi negocio (enlace, QR, fotos, equipo, servicios, horarios), Números y Plataforma
+  sw.js         service worker (subir VERSION en cada publicación) + notificaciones
+  manifest.webmanifest  icons/  .well-known/assetlinks.json  _headers  negocios/ (página de venta)
+supabase/functions/enviar-avisos   Edge Function que manda los push de notification_queue
+sql/012_avisos_push.sql            cron que la llama cada minuto
+```
+
+Pruebas de la app con Supabase simulado: `node test/web/probar_app.js` (con `SHOTS=/tmp/s` guarda capturas).
+Guía paso a paso para publicarla: [docs/PUESTA_EN_MARCHA.md](docs/PUESTA_EN_MARCHA.md).

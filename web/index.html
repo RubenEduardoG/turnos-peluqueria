@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K-len · Reservá tu turno</title>
+<meta name="description" content="Reservá tu turno en barberías, peluquerías, uñas, masajes, consultorios y cualquier negocio con agenda. Sin crear cuenta.">
+<meta name="theme-color" content="#4B2FE0">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="K-len">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <main id="app" class="phone" aria-live="polite">
+    <div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p style="padding:24px;font-family:sans-serif">Para usar K-len activá JavaScript en tu navegador.</p></noscript>
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/app.js"></script>
+<script src="/panel.js"></script>
+</body>
+</html>

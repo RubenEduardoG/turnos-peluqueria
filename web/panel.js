@@ -1,0 +1,695 @@
+/* K-len · panel del negocio (con email y contraseña) y panel de la plataforma. */
+(function () {
+  'use strict';
+  var K = window.KLEN, C = K.C, sb = K.sb, $ = K.$, $$ = K.$$, esc = K.esc, rpc = K.rpc, toast = K.toast, money = K.money;
+  var P = { session: null, me: null, equipo: null, fecha: null, pro: null, per: 'semana' };
+  var MEDIOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['mercado_pago', 'Mercado Pago'], ['tarjeta', 'Tarjeta'], ['otro', 'Otro']];
+  var DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  async function getSession() { var r = await sb.auth.getSession(); P.session = r.data.session; return P.session; }
+  async function loadMe(force) { if (!P.me || force) P.me = await rpc('mi_negocio'); return P.me; }
+  function shop() { return P.me && P.me.negocio; }
+  function owner() { return P.me && P.me.rol === 'owner'; }
+  function slugify(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  function normTel(t) { var d = String(t || '').replace(/\D/g, ''); if (d && d.indexOf('54') !== 0) d = '549' + d.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1'); return d; }
+  function opts(list, sel) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+  function rubroOpts(sel) { return opts(Object.keys(K.RUBROS).map(function (k) { return [k, K.RUBROS[k]]; }), sel); }
+  function err(box, e) { box.textContent = typeof e === 'string' ? e : K.errMsg(e); box.hidden = false; }
+
+  // ------------------------------------------------------------------
+  // Acceso
+  // ------------------------------------------------------------------
+  async function guard(allowNoShop) {
+    if (!(await getSession())) { K.store.set('volver', location.hash); location.hash = '#/entrar'; return false; }
+    try { await loadMe(); } catch (e) { K.fail(e); return false; }
+    if (!shop()) {
+      var pend = K.store.get('registro');
+      if (pend) { try { await crearNegocio(pend); } catch (e) { K.fail(e, '#/registro'); return false; } }
+      else if (allowNoShop) return true;
+      else if (P.me.plataforma) { location.hash = '#/plataforma'; return false; }
+      else { location.hash = '#/registro'; return false; }
+    }
+    K.setTheme(shop().color_primary, shop().color_ink);
+    return true;
+  }
+  async function crearNegocio(d) {
+    await rpc('registrar_negocio', { p_slug: d.slug, p_nombre: d.nombre, p_whatsapp: d.wa || null, p_primer_profesional: d.pro || null, p_rubro: d.rubro || 'otro' });
+    K.store.del('registro'); await loadMe(true);
+  }
+
+  function viewEntrar() {
+    K.setTheme();
+    K.render('<div class="pad" style="padding-top:44px;gap:16px"><div class="stack" style="align-items:center;gap:8px">' + K.ICON(64) +
+      '<h1 class="h1 center">Panel del negocio</h1><p class="sub center" style="font-size:14px">Entrá con tu email y tu contraseña.</p></div>' +
+      '<form id="f" class="stack" style="gap:14px" novalidate><label class="field">Email<input type="email" id="em" autocomplete="username" inputmode="email" required></label>' +
+      K.pwField('pw', 'Contraseña', 'current-password') + '<p class="note err" id="er" role="alert" hidden></p><p class="note ok" id="okm" role="status" hidden></p>' +
+      '<button type="submit" class="btn primary" id="go">Entrar</button></form>' +
+      '<button type="button" class="btn link" data-act="olvide">¿Olvidaste tu contraseña?</button>' +
+      '<p class="small center" style="margin-top:auto">¿Todavía no tenés cuenta? <a href="#/registro">Registrá tu negocio</a></p><p class="small center" style="padding-bottom:24px"><a href="#/">Volver a K-len</a></p></div>', {
+      olvide: async function () {
+        var em = $('#em').value.trim(), er = $('#er');
+        if (!EMAIL_RE.test(em)) return err(er, 'Escribí tu email arriba y tocá de nuevo.');
+        er.hidden = true;
+        var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: (C.APP_URL || location.origin) + '/' });
+        if (r.error) return err(er, r.error);
+        var ok = $('#okm'); ok.textContent = 'Si ' + em + ' tiene una cuenta, te mandamos un email para crear una contraseña nueva.'; ok.hidden = false;
+      }
+    });
+    $('#f').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var em = $('#em').value.trim(), pw = $('#pw').value, er = $('#er'), b = $('#go');
+      if (!EMAIL_RE.test(em) || pw.length < 6) return err(er, 'Email o contraseña incorrectos.');
+      b.disabled = true; b.textContent = 'Entrando…';
+      var r = await sb.auth.signInWithPassword({ email: em, password: pw });
+      if (r.error) { b.disabled = false; b.textContent = 'Entrar'; return err(er, r.error); }
+      P.session = r.data.session; P.me = null;
+      var back = K.store.get('volver'); K.store.del('volver');
+      location.hash = back && back.indexOf('#/entrar') === -1 ? back : '#/panel';
+    };
+  }
+
+  async function viewNuevaClave() {
+    var H = location.hash;
+    if (!(await getSession())) return K.fail('El enlace venció. Pedí uno nuevo desde "¿Olvidaste tu contraseña?".', '#/entrar');
+    if (H !== location.hash) return; K.render('<div class="pad top bottom"><h1 class="h1">Nueva contraseña</h1><form id="f" class="stack" style="gap:14px" novalidate>' +
+      K.pwField('p1', 'Contraseña nueva (mínimo 8)', 'new-password') + K.pwField('p2', 'Repetila', 'new-password') +
+      '<p class="note err" id="er" role="alert" hidden></p><button type="submit" class="btn primary">Guardar contraseña</button></form></div>');
+    $('#f').onsubmit = async function (ev) {
+      ev.preventDefault(); var a = $('#p1').value, b = $('#p2').value, er = $('#er');
+      if (a.length < 8) return err(er, 'La contraseña tiene que tener al menos 8 caracteres.');
+      if (a !== b) return err(er, 'Las contraseñas no coinciden.');
+      var r = await sb.auth.updateUser({ password: a });
+      if (r.error) return err(er, r.error);
+      toast('Contraseña actualizada.'); location.hash = '#/panel';
+    };
+  }
+
+  async function viewRegistro() {
+    var H = location.hash;
+    K.setTheme();
+    var ses = await getSession();
+    if (ses) { try { await loadMe(true); } catch (e) { /* sigue */ } if (shop()) { location.hash = '#/panel'; return; } }
+    var pend = K.store.get('registro', {});
+    if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + K.BACK + '</a><span class="step">Registrá tu negocio</span></div>' +
+      '<form class="pad bottom" id="f" novalidate><h1 class="h1">Tu agenda online en 5 minutos</h1><p class="sub">Primer mes gratis. Después, un abono mensual.</p>' +
+      '<label class="field">Nombre del negocio<input type="text" id="nom" maxlength="80" required value="' + esc(pend.nombre || '') + '"></label>' +
+      '<label class="field">Rubro<select id="rub">' + rubroOpts(pend.rubro || 'otro') + '</select></label>' +
+      '<label class="field">Tu dirección en K-len<input type="text" id="slug" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(pend.slug || '') + '"><span class="hint" id="slugv"></span></label>' +
+      '<label class="field">WhatsApp del negocio<input type="tel" id="wa" inputmode="tel" placeholder="Ej.: 11 2345 6789" value="' + esc(pend.wa || '') + '"></label>' +
+      '<label class="field">Tu nombre (como te ven los clientes)<input type="text" id="pro" maxlength="60" value="' + esc(pend.pro || '') + '"><span class="hint">Después podés sumar más profesionales.</span></label>' +
+      (ses ? '<p class="note ok">Vas a registrar el negocio con la cuenta ' + esc(ses.user.email) + '.</p>' :
+        '<label class="field">Email<input type="email" id="em" autocomplete="email" inputmode="email" required></label>' +
+        K.pwField('p1', 'Contraseña (mínimo 8)', 'new-password') + K.pwField('p2', 'Repetí la contraseña', 'new-password')) +
+      '<label class="check"><input type="checkbox" id="acepto"><span>Acepto las condiciones del servicio y el <a href="#/privacidad" target="_blank">aviso de privacidad</a>.</span></label>' +
+      '<p class="note err" id="er" role="alert" hidden></p><button type="submit" class="btn cta" id="go">Crear mi cuenta</button>' +
+      '<p class="small center">¿Ya tenés cuenta? <a href="#/entrar">Entrá acá</a></p></form>');
+    var touched = !!pend.slug;
+    var upd = function () { $('#slugv').textContent = (C.APP_URL || location.origin).replace(/^https?:\/\//, '') + '/#/' + ($('#slug').value || 'tu-negocio'); };
+    $('#nom').addEventListener('input', function () { if (!touched) { $('#slug').value = slugify(this.value); upd(); } });
+    $('#slug').addEventListener('input', function () { touched = true; this.value = slugify(this.value); upd(); });
+    upd();
+    $('#f').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var er = $('#er'), b = $('#go');
+      var d = { nombre: $('#nom').value.trim(), rubro: $('#rub').value, slug: slugify($('#slug').value), wa: normTel($('#wa').value), pro: $('#pro').value.trim() };
+      if (d.nombre.length < 2) return err(er, 'Escribí el nombre del negocio.');
+      if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(d.slug)) return err(er, K.ERR.DIRECCION_INVALIDA);
+      if (!$('#acepto').checked) return err(er, 'Tenés que aceptar las condiciones para seguir.');
+      b.disabled = true; b.textContent = 'Creando…';
+      try {
+        if (!ses) {
+          var em = $('#em').value.trim(), a = $('#p1').value, a2 = $('#p2').value;
+          if (!EMAIL_RE.test(em)) throw new Error('Escribí un email válido.');
+          if (a.length < 8) throw new Error('Password should be at least');
+          if (a !== a2) throw new Error('Las contraseñas no coinciden.');
+          K.store.set('registro', d);
+          var r = await sb.auth.signUp({ email: em, password: a, options: { emailRedirectTo: (C.APP_URL || location.origin) + '/' } });
+          if (r.error) throw r.error;
+          if (!r.data.session) {
+            return H !== location.hash ? null : K.render('<div class="pad top bottom"><div class="stack" style="align-items:center">' + K.ICON(56) + '</div><h1 class="h1 center">Revisá tu email</h1>' +
+              '<p class="sub center">Te mandamos un enlace a <b>' + esc(em) + '</b> para confirmar tu cuenta. Tocalo y tu negocio se crea solo.</p>' +
+              '<p class="small center">Si no lo ves, buscá en "Correo no deseado".</p><a class="btn ghost sm" href="#/entrar">Ya lo confirmé: entrar</a></div>');
+          }
+          P.session = r.data.session;
+        }
+        await crearNegocio(d);
+        location.hash = '#/panel';
+      } catch (e) {
+        b.disabled = false; b.textContent = 'Crear mi cuenta';
+        var m = e.message || ''; err(er, /^(Escribí|Las contraseñas)/.test(m) ? m : e);
+      }
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Estructura del panel
+  // ------------------------------------------------------------------
+  function nav(cur) {
+    var t = [['agenda', '#/panel', 'Agenda']];
+    if (owner()) t.push(['negocio', '#/panel/negocio', 'Negocio'], ['numeros', '#/panel/numeros', 'Números']);
+    if (P.me && P.me.plataforma) t.push(['plataforma', '#/plataforma', 'Plataforma']);
+    return '<nav class="nav" aria-label="Secciones del panel">' + t.map(function (x) { return '<a href="' + x[1] + '"' + (cur === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + '</a>'; }).join('') + '</nav>';
+  }
+  function banner() {
+    var s = shop(); if (!s) return '';
+    if (s.status === 'pending') return '<p class="note warn">Tu negocio está <b>esperando aprobación</b>. Mientras tanto cargá tus servicios y horarios; te avisamos cuando esté activo.</p>';
+    if (s.status === 'suspended') return '<p class="note err">Tu negocio está <b>suspendido</b>: tus clientes no pueden reservar. Escribinos para reactivarlo.</p>';
+    if (!s.activa) return '<p class="note err">Tu abono venció' + (s.paid_until ? ' el ' + esc(s.paid_until.split('-').reverse().join('/')) : '') + '. Tus clientes no pueden reservar hasta que lo renueves.</p>';
+    return '';
+  }
+  async function equipo(force) { if (!P.equipo || force) P.equipo = await rpc('equipo_y_servicios'); return P.equipo; }
+
+  // ------------------------------------------------------------------
+  // Agenda del día
+  // ------------------------------------------------------------------
+  async function viewAgenda() {
+    var H = location.hash;
+    if (!(await guard())) return;
+    var hoy = K.todayISO(); P.fecha = P.fecha || hoy;
+    K.loading();
+    var d, eq;
+    try { d = await rpc('panel_dia', { p_fecha: P.fecha }); if (owner()) eq = await equipo(); } catch (e) { return K.fail(e, '#/panel'); }
+    var pros = d.profesionales, byId = {}; pros.forEach(function (p) { byId[p.id] = p.nombre; });
+    var items = d.items.filter(function (i) { return !P.pro || i.profesional === P.pro; });
+    var turnos = items.filter(function (i) { return i.tipo === 'appointment'; });
+    var activos = turnos.filter(function (i) { return /pending|confirmed|completed|no_show/.test(i.estado); });
+    var now = Date.now(), s = shop();
+    var html = '<header class="adm-head"><div class="row-between"><div style="min-width:0"><span class="small">' + esc(s.business_name) + (owner() ? '' : ' · tu agenda') + '</span>' +
+      '<h1 style="margin:2px 0 0;font-size:23px">' + (P.fecha === hoy ? 'Hoy, ' + esc(K.diaLargo(P.fecha + 'T15:00:00Z').toLowerCase()) : esc(K.diaLargo(P.fecha + 'T15:00:00Z'))) + '</h1></div>' +
+      '<div style="display:flex;gap:6px"><button type="button" class="chip" data-act="dia" data-n="-1" aria-label="Día anterior">‹</button>' + (P.fecha !== hoy ? '<button type="button" class="chip" data-act="hoy">Hoy</button>' : '') + '<button type="button" class="chip" data-act="dia" data-n="1" aria-label="Día siguiente">›</button></div></div>';
+    if (pros.length > 1) html += '<div class="chips"><button type="button" class="chip" data-act="pro" data-id="" aria-pressed="' + !P.pro + '">Todos</button>' + pros.map(function (p) { return '<button type="button" class="chip" data-act="pro" data-id="' + p.id + '" aria-pressed="' + (P.pro === p.id) + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div>';
+    html += '<div class="grid3"><div class="stat"><b>' + activos.length + '</b><span>turnos</span></div><div class="stat"><b>' + turnos.filter(function (i) { return i.estado === 'completed'; }).length + '</b><span>realizados</span></div><div class="stat"><b>' + turnos.filter(function (i) { return i.estado === 'no_show'; }).length + '</b><span>no vinieron</span></div></div>';
+    if (owner()) html += '<div class="grid2"><a class="btn sm" style="background:#fff;color:var(--ink)" href="#/panel/nuevo">+ Turno a mano</a><a class="btn sm" style="background:#2C2645;color:#fff" href="#/panel/avisar">Bloquear y avisar</a></div>';
+    html += '</header><div class="pad" style="padding-top:16px;padding-bottom:16px">' + banner();
+    if (owner() && eq && (!eq.servicios.length || !eq.profesionales.some(function (p) { return p.horarios.length; }))) {
+      html += '<div class="card stack"><b>Primeros pasos</b><span class="small">' + (eq.servicios.length ? '✓' : '1.') + ' Cargá tus servicios con precio y duración.</span><span class="small">' + (eq.profesionales.some(function (p) { return p.horarios.length; }) ? '✓' : '2.') + ' Poné tus horarios de atención.</span><span class="small">3. Compartí tu enlace y tu QR.</span><a class="btn primary sm" href="#/panel/negocio">Completar ahora</a></div>';
+    }
+    if (owner() && K.pushSupported() && window.Notification && Notification.permission === 'default') {
+      html += '<div class="card stack"><b>Avisos de reservas en este celular</b><span class="small">Te llega una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">Activar avisos</button></div>';
+    }
+    if (!items.length) html += '<p class="sub center" style="padding:24px 0">No hay turnos este día.</p>';
+    html += items.map(function (i) {
+      var hh = K.hora(i.inicio);
+      if (i.tipo === 'block') return '<div class="item block"><div class="top"><span class="hh">' + hh + '</span><span class="who"><b>Bloqueado hasta las ' + K.hora(i.fin) + '</b><span>' + esc(i.motivo || 'Sin motivo') + (pros.length > 1 ? ' · ' + esc(byId[i.profesional] || '') : '') + '</span></span>' + (owner() ? '<button type="button" class="mini" data-act="quitar" data-id="' + i.id + '">Quitar</button>' : '') + '</div></div>';
+      if (i.tipo === 'hold') return '<div class="item block"><div class="top"><span class="hh">' + hh + '</span><span class="who"><b>Libre · ofrecido a la lista de espera</b><span>Se confirma solo si alguien lo acepta.</span></span></div></div>';
+      var st = K.ESTADOS[i.estado] || [i.estado, 'off'], empezo = new Date(i.inicio) <= now, vivo = i.estado === 'pending' || i.estado === 'confirmed';
+      var h = '<div class="item' + (vivo ? '' : ' done') + '"><div class="top"><span class="hh">' + hh + '</span><span class="who"><b>' + esc(i.cliente || 'Cliente') + '</b><span>' + esc(i.servicio || '') + (pros.length > 1 ? ' · ' + esc(byId[i.profesional] || '') : '') + (Number(i.precio) > 0 ? ' · ' + money(i.precio) : '') + '</span>' +
+        (i.nota_cliente ? '<span>Nota: ' + esc(i.nota_cliente) + '</span>' : '') + (i.sena ? '<span>Seña ' + money(i.sena) + ': ' + (i.estado_sena === 'paid' ? 'pagada' : 'pendiente') + '</span>' : '') + '</span><span class="badge ' + st[1] + '">' + st[0] + '</span></div>';
+      var btns = [];
+      if (i.estado === 'pending') btns.push('<button type="button" class="mini" data-act="conf" data-id="' + i.id + '">Confirmar</button>');
+      if (vivo && empezo) btns.push('<button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="cobrar" data-id="' + i.id + '">Realizado y cobrar</button>', '<button type="button" class="mini" data-act="noshow" data-id="' + i.id + '">No vino</button>');
+      if (i.estado === 'completed') btns.push('<button type="button" class="mini" data-act="cobrar" data-id="' + i.id + '">Corregir cobro</button>');
+      if (vivo && i.telefono) btns.push('<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(i.telefono, 'Hola ' + (i.cliente || '') + ', te confirmo tu turno del ' + K.diaLargo(i.inicio).toLowerCase() + ' a las ' + hh + ' en ' + s.business_name + ' (' + (i.servicio || '') + '). ¡Te esperamos!')) + '">WhatsApp</a>');
+      if (vivo && owner()) btns.push('<button type="button" class="mini" style="color:var(--danger)" data-act="cancel" data-id="' + i.id + '">Cancelar</button>');
+      if (i.sena && i.estado_sena !== 'paid' && owner() && vivo) btns.push('<button type="button" class="mini" data-act="sena" data-id="' + i.id + '">Seña pagada</button>');
+      if (btns.length) h += '<div class="grid2">' + btns.join('') + '</div>';
+      return h + '</div>';
+    }).join('');
+    html += '</div>' + nav('agenda');
+    var find = function (t) { var id = t.getAttribute('data-id'); return items.filter(function (x) { return x.id === id; })[0]; };
+    if (H !== location.hash) return; K.render(html, {
+      dia: function (t) { P.fecha = K.addDays(P.fecha, +t.getAttribute('data-n')); viewAgenda(); },
+      hoy: function () { P.fecha = hoy; viewAgenda(); },
+      pro: function (t) { P.pro = t.getAttribute('data-id') || null; viewAgenda(); },
+      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); toast('Listo: te avisamos cada reserva en este celular.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      conf: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'confirmed' }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      noshow: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'no_show' }); toast('Marcado: no vino.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      sena: async function (t) { t.disabled = true; try { await rpc('admin_marcar_sena', { p_turno_id: t.getAttribute('data-id'), p_pagada: true }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      quitar: async function (t) { t.disabled = true; try { await rpc('admin_quitar_bloqueo', { p_bloqueo_id: t.getAttribute('data-id') }); toast('Bloqueo quitado.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      cobrar: function (t) { sheetCobro(find(t)); },
+      cancel: function (t) { sheetCancel(find(t)); }
+    });
+  }
+  function sheetCobro(i) {
+    var medio = 'efectivo';
+    var chips = function () { return MEDIOS.map(function (m) { return '<button type="button" class="chip acc" data-act="m" data-m="' + m[0] + '" aria-pressed="' + (m[0] === medio) + '">' + m[1] + '</button>'; }).join(''); };
+    K.sheet('<h2 class="h2">Cobrar a ' + esc(i.cliente || 'cliente') + '</h2><p class="small">' + esc(i.servicio || '') + ' · ' + K.hora(i.inicio) + '</p>' +
+      '<label class="field">Monto cobrado<input type="text" inputmode="numeric" id="mt" value="' + (Number(i.precio) > 0 ? Math.round(i.precio).toLocaleString('es-AR') : '') + '"></label>' +
+      '<p class="label">¿Cómo pagó?</p><div class="chips" id="md">' + chips() + '</div><p class="note err" id="ce" hidden></p>' +
+      '<button type="button" class="btn primary" data-act="ok">Cobrar y marcar realizado</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+      m: function (b) { medio = b.getAttribute('data-m'); $('#md').innerHTML = chips(); },
+      ok: async function (b, close) {
+        var amt = +String($('#mt').value).replace(/\D/g, '');
+        if (!amt) return err($('#ce'), 'Escribí el monto.');
+        b.disabled = true;
+        try { await rpc('admin_cobrar_turno', { p_turno_id: i.id, p_monto: amt, p_medio: medio }); close(); toast('Cobrado ' + money(amt) + '. Ya suma en Números.'); viewAgenda(); }
+        catch (e) { b.disabled = false; err($('#ce'), e); }
+      }
+    });
+  }
+  function sheetCancel(i) {
+    K.sheet('<h2 class="h2">Cancelar el turno de ' + esc(i.cliente || 'cliente') + '</h2><p class="small">' + esc(K.diaLargo(i.inicio)) + ' · ' + K.hora(i.inicio) + ' · ' + esc(i.servicio || '') + '</p>' +
+      '<label class="field">Motivo (opcional, sólo lo ves vos)<input type="text" id="mo" maxlength="200"></label>' +
+      '<label class="check"><input type="checkbox" id="of" checked><span>Ofrecer el horario a quien pidió venir antes (lista de espera)</span></label><p class="note err" id="ce" hidden></p>' +
+      '<button type="button" class="btn danger" data-act="ok">Cancelar turno</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
+      ok: async function (b, close, bg) {
+        b.disabled = true;
+        try {
+          var r = await rpc('admin_cancelar_turno', { p_turno_id: i.id, p_motivo: $('#mo', bg).value.trim() || null, p_ofrecer_hueco: $('#of', bg).checked });
+          var msg = 'Hola ' + (r.nombre || '') + ', ¿cómo estás? Tuvimos que cancelar tu turno del ' + K.diaLargo(r.inicio).toLowerCase() + ' a las ' + K.hora(r.inicio) + '. Disculpá las molestias. Cuando quieras, reservá de nuevo acá: ' + K.link(shop().slug);
+          bg.querySelector('.sheet').innerHTML = '<h2 class="h2">Turno cancelado</h2><p class="sub">Avisale a ' + esc(r.nombre || 'tu cliente') + ':</p><p class="msg">' + esc(msg) + '</p>' +
+            '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(K.waLink(r.telefono, msg)) + '">Avisar por WhatsApp</a><button type="button" class="btn ghost" data-act="close">Listo</button>';
+          viewAgenda();
+        } catch (e) { b.disabled = false; err($('#ce', bg), e); }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Turno a mano
+  // ------------------------------------------------------------------
+  async function viewNuevo() {
+    var H = location.hash;
+    if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
+    var eq; try { eq = await equipo(true); } catch (e) { return K.fail(e, '#/panel'); }
+    var pros = eq.profesionales.filter(function (p) { return p.activo; }), svcs = eq.servicios.filter(function (s) { return s.activo; });
+    if (!pros.length || !svcs.length) return K.fail('Primero cargá al menos un servicio en "Negocio".', '#/panel/negocio');
+    var st = { pro: pros[0].id, svc: null, fecha: P.fecha || K.todayISO(), hora: null };
+    var svcsOf = function () { var p = pros.filter(function (x) { return x.id === st.pro; })[0]; return svcs.filter(function (s) { return p.servicios.indexOf(s.id) !== -1; }); };
+    st.svc = (svcsOf()[0] || svcs[0]).id;
+    if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/panel" aria-label="Volver">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">Turno a mano</h1></div>' +
+      '<form class="pad bottom" id="f" novalidate><p class="sub" style="font-size:14px">¿Te pidieron un turno por WhatsApp, por teléfono o en persona? Cargalo acá así nadie más reserva ese horario.</p>' +
+      '<label class="field">Nombre del cliente<input type="text" id="nom" maxlength="80" autocomplete="off" required></label>' +
+      '<label class="field">Teléfono con WhatsApp<input type="tel" id="tel" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 2345 6789" required></label>' +
+      ('contacts' in navigator && 'ContactsManager' in window ? '<button type="button" class="btn ghost sm" data-act="contacto">Elegir de mis contactos</button>' : '') +
+      (pros.length > 1 ? '<label class="field">Profesional<select id="pro">' + opts(pros.map(function (p) { return [p.id, p.nombre]; }), st.pro) + '</select></label>' : '') +
+      '<label class="field">Servicio<select id="svc"></select></label>' +
+      '<label class="field">Día<input type="date" id="fe" value="' + st.fecha + '"></label>' +
+      '<div class="stack" style="gap:8px"><p class="label">Horarios libres</p><div id="hs" class="grid4"></div></div>' +
+      '<label class="field">U otro horario<input type="time" id="hm" step="300"></label>' +
+      '<label class="check"><input type="checkbox" id="fuera"><span>Fuera de horario (lo atiendo igual)</span></label>' +
+      '<label class="field">Nota (opcional, sólo la ves vos)<input type="text" id="nota" maxlength="300"></label>' +
+      '<p class="note err" id="er" role="alert" hidden></p><button type="submit" class="btn primary" id="go">Agendar turno</button></form>', {
+      contacto: async function () { try { var r = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (r && r[0]) { if (r[0].name && r[0].name[0]) $('#nom').value = r[0].name[0]; if (r[0].tel && r[0].tel[0]) $('#tel').value = r[0].tel[0]; } } catch (e) { /* cancelado */ } }
+    });
+    var fillSvc = function () { $('#svc').innerHTML = opts(svcsOf().map(function (s) { return [s.id, s.nombre + ' · ' + s.duracion + ' min']; }), st.svc); st.svc = $('#svc').value; };
+    var loadHs = async function () {
+      var box = $('#hs'); st.hora = null; box.innerHTML = '<span class="small">Buscando…</span>';
+      try {
+        var hs = await rpc('horarios_disponibles', { p_slug: shop().slug, p_service_id: st.svc, p_professional_id: st.pro, p_fecha: st.fecha });
+        box.innerHTML = hs.length ? hs.map(function (h) { return '<button type="button" class="slot" data-h="' + h + '" aria-pressed="false">' + K.hora(h) + '</button>'; }).join('') : '<span class="small" style="grid-column:1/-1">Sin horarios libres ese día (o tu negocio todavía no está activo). Usá "otro horario".</span>';
+        $$('#hs .slot').forEach(function (b) { b.onclick = function () { st.hora = b.getAttribute('data-h'); $('#hm').value = ''; $$('#hs .slot').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }; });
+      } catch (e) { box.innerHTML = '<span class="small">' + esc(K.errMsg(e)) + '</span>'; }
+    };
+    fillSvc(); loadHs();
+    if ($('#pro')) $('#pro').onchange = function () { st.pro = this.value; fillSvc(); loadHs(); };
+    $('#svc').onchange = function () { st.svc = this.value; loadHs(); };
+    $('#fe').onchange = function () { st.fecha = this.value || K.todayISO(); loadHs(); };
+    $('#hm').oninput = function () { if (this.value) { st.hora = null; $$('#hs .slot').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); } };
+    $('#f').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var er = $('#er'), b = $('#go'), nom = $('#nom').value.trim(), tel = normTel($('#tel').value);
+      if (nom.length < 2) return err(er, K.ERR.NOMBRE_INVALIDO);
+      if (tel.length < 10) return err(er, K.ERR.TELEFONO_INVALIDO);
+      var inicio = st.hora || ($('#hm').value ? K.toTs(st.fecha, $('#hm').value) : null);
+      if (!inicio) return err(er, 'Elegí un horario.');
+      b.disabled = true; b.textContent = 'Agendando…';
+      try {
+        var r = await rpc('admin_crear_turno', { p_professional_id: st.pro, p_service_id: st.svc, p_inicio: inicio, p_nombre: nom, p_telefono: tel, p_nota: $('#nota').value.trim() || null, p_fuera_de_horario: $('#fuera').checked });
+        var msg = 'Hola ' + r.nombre + ', te confirmo tu turno del ' + K.diaLargo(r.inicio).toLowerCase() + ' a las ' + K.hora(r.inicio) + ' en ' + shop().business_name + ' (' + r.servicio + ').\nPara cambiarlo o cancelarlo: ' + K.link(shop().slug, '/turno/' + r.token) + '\n¡Te esperamos!';
+        P.fecha = K.isoOf(r.inicio);
+        if (H !== location.hash) return; K.render('<div class="pad top bottom"><div class="note ok" role="status" style="font-weight:600">Turno agendado. Ese horario ya no aparece libre.</div>' +
+          '<div class="card stack"><span class="small" style="font-weight:600">Mensaje de confirmación</span><p class="msg">' + esc(msg) + '</p></div>' +
+          '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(K.waLink(r.telefono, msg)) + '">Enviar confirmación por WhatsApp</a>' +
+          '<p class="small">Se abre tu WhatsApp con el mensaje listo. El cliente recibe su enlace para cambiar o cancelar.</p>' +
+          '<a class="btn ghost sm" href="#/panel/nuevo" data-act="otro">Agendar otro</a><a class="btn primary sm" href="#/panel">Volver a la agenda</a></div>' + nav('agenda'), { otro: function () { viewNuevo(); } });
+      } catch (e) { b.disabled = false; b.textContent = 'Agendar turno'; err(er, e); }
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Bloquear y avisar
+  // ------------------------------------------------------------------
+  async function viewAvisar() {
+    var H = location.hash;
+    if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
+    var eq, tpls;
+    try { eq = await equipo(); var t = await sb.from('message_templates').select('id,title,body').eq('active', true).order('sort_order'); if (t.error) throw t.error; tpls = t.data; } catch (e) { return K.fail(e, '#/panel'); }
+    var hoy = K.todayISO();
+    var A = { rango: 'hoy', opcion: 'elegir_otro', tpl: tpls[0] ? tpls[0].id : null, pro: '' };
+    var pros = eq.profesionales.filter(function (p) { return p.activo; });
+    if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/panel" aria-label="Volver">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">Bloquear y avisar</h1></div>' +
+      '<div class="pad bottom" id="av"><section class="stack"><h2 class="h2" style="font-size:16px">1. ¿Qué querés bloquear?</h2>' +
+      '<div class="stack" style="gap:8px">' + [['hoy', 'Desde ahora hasta el cierre', 'El resto del día de hoy'], ['horas', 'Un rango de horas', 'Un día, de tal hora a tal hora'], ['dias', 'Días completos o vacaciones', 'Desde un día hasta otro']].map(function (o) { return '<button type="button" class="opt" data-act="rango" data-v="' + o[0] + '" aria-pressed="' + (A.rango === o[0]) + '"><b>' + o[1] + '</b><span>' + o[2] + '</span></button>'; }).join('') + '</div>' +
+      '<div id="rh" class="grid3" hidden><label class="field">Día<input type="date" id="hf" value="' + hoy + '"></label><label class="field">Desde<input type="time" id="hd" value="14:00"></label><label class="field">Hasta<input type="time" id="hh" value="20:00"></label></div>' +
+      '<div id="rd" class="grid2" hidden><label class="field">Desde el<input type="date" id="d1" value="' + hoy + '"></label><label class="field">Hasta el<input type="date" id="d2" value="' + K.addDays(hoy, 6) + '"></label></div>' +
+      (pros.length > 1 ? '<label class="field">¿De quién?<select id="pr"><option value="">Todo el negocio</option>' + opts(pros.map(function (p) { return [p.id, p.nombre]; }), '') + '</select></label>' : '') +
+      '<label class="field">Motivo (opcional, sólo lo ves vos)<input type="text" id="mo" maxlength="200"></label></section>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">2. ¿Qué pasa con los clientes?</h2><div class="grid2">' +
+      '<button type="button" class="opt" data-act="opc" data-v="elegir_otro" aria-pressed="true"><b>Que elijan otro horario</b><span>Reciben un enlace para elegir uno libre</span></button>' +
+      '<button type="button" class="opt" data-act="opc" data-v="solo_avisar" aria-pressed="false"><b>Sólo avisar</b><span>Se cancela y reservan cuando quieran</span></button></div></section>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">3. Elegí el mensaje</h2><div class="chips" id="tp">' + tpls.map(function (t) { return '<button type="button" class="chip" data-act="tpl" data-id="' + t.id + '" aria-pressed="' + (A.tpl === t.id) + '">' + esc(t.title) + '</button>'; }).join('') + '<button type="button" class="chip" data-act="tpl" data-id="" aria-pressed="false">Escribir el mío</button></div>' +
+      '<label class="field" id="cbox" hidden>Tu mensaje<textarea id="ct" maxlength="1000">Hola {nombre}, no voy a poder atenderte el {dia} a las {hora}. Disculpá. {enlace}</textarea><span class="hint">{nombre}, {dia}, {hora}, {servicio}, {profesional}, {negocio} y {enlace} se completan solos.</span></label></section>' +
+      '<p class="note err" id="er" role="alert" hidden></p><button type="button" class="btn danger" data-act="ver" id="go">Ver los mensajes</button><p class="small center">Antes de enviar ves el mensaje de cada cliente.</p></div>' + nav('agenda'), {
+      rango: function (t) { A.rango = t.getAttribute('data-v'); $$('[data-act=rango]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); }); $('#rh').hidden = A.rango !== 'horas'; $('#rd').hidden = A.rango !== 'dias'; },
+      opc: function (t) { A.opcion = t.getAttribute('data-v'); $$('[data-act=opc]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); }); },
+      tpl: function (t) { A.tpl = t.getAttribute('data-id') || null; $$('[data-act=tpl]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); }); $('#cbox').hidden = !!A.tpl; },
+      ver: function () { run(false); }
+    });
+    function range() {
+      if (A.rango === 'hoy') return [new Date().toISOString(), K.toTs(K.addDays(hoy, 1), '00:00')];
+      if (A.rango === 'horas') return [K.toTs($('#hf').value, $('#hd').value), K.toTs($('#hf').value, $('#hh').value)];
+      return [K.toTs($('#d1').value, '00:00'), K.toTs(K.addDays($('#d2').value, 1), '00:00')];
+    }
+    async function run(confirmar) {
+      var er = $('#er'), r = range(), pro = $('#pr') ? $('#pr').value || null : null, mo = $('#mo').value.trim() || null;
+      if (!(new Date(r[1]) > new Date(r[0]))) return err(er, K.ERR.RANGO_INVALIDO);
+      er.hidden = true;
+      var args = { p_desde: r[0], p_hasta: r[1], p_opcion: A.opcion, p_plantilla_id: A.tpl, p_texto: A.tpl ? null : $('#ct').value, p_motivo: mo, p_confirmar: confirmar, p_professional_id: pro };
+      try {
+        var res = await rpc('admin_cancelar_y_avisar', args), af = res.afectados || [];
+        if (!confirmar) {
+          if (!af.length) {
+            return K.sheet('<h2 class="h2">No hay turnos en ese rango</h2><p class="sub">Podés bloquearlo igual para que nadie reserve.</p><button type="button" class="btn danger" data-act="b">Bloquear</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
+              b: async function (b, close) { b.disabled = true; try { await rpc('admin_bloquear', { p_desde: r[0], p_hasta: r[1], p_motivo: mo, p_cancelar_turnos: false, p_professional_id: pro }); close(); toast('Horario bloqueado.'); location.hash = '#/panel'; } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
+            });
+          }
+          return K.sheet('<h2 class="h2">' + af.length + (af.length === 1 ? ' turno afectado' : ' turnos afectados') + '</h2>' + af.map(function (a) { return '<div class="card stack" style="gap:6px"><b>' + esc(a.nombre) + ' · ' + K.hora(a.inicio) + '</b><span class="small">' + esc(K.diaLargo(a.inicio)) + ' · ' + esc(a.servicio) + '</span><p class="msg">' + esc(a.mensaje) + '</p></div>'; }).join('') +
+            '<button type="button" class="btn danger" data-act="c">Bloquear y avisar a ' + af.length + '</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
+            c: async function (b, close) { b.disabled = true; close(); run(true); }
+          });
+        }
+        var sent = 0;
+        if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/panel" aria-label="Volver">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">Avisar a los clientes</h1></div><div class="pad bottom">' +
+          '<div class="card" role="status"><b>Bloqueado.</b><p class="sub" style="font-size:14px">' + af.length + ' turnos suspendidos. ' + (A.opcion === 'elegir_otro' ? 'Cada uno recibe un enlace para elegir otro horario.' : 'Se los invita a reservar de nuevo.') + '</p></div><p style="font-weight:600;margin:0" id="pg"></p>' +
+          af.map(function (a, n) { return '<article class="card stack"><div class="row-between"><span><b style="font-size:16px;display:block">' + esc(a.nombre) + '</b><span class="small">' + K.hora(a.inicio) + ' · ' + esc(a.servicio) + '</span></span><span class="badge ' + (a.tiene_push ? 'ok' : 'warn') + '" id="bd' + n + '">' + (a.tiene_push ? 'Notificación enviada' : 'Pendiente') + '</span></div><p class="msg">' + esc(a.mensaje) + '</p>' +
+            (a.tiene_push ? '' : '<span class="small">No tiene notificaciones: mandalo por WhatsApp.</span>') + '<a class="btn ' + (a.tiene_push ? 'outline' : 'wa') + ' sm" data-act="wa" data-n="' + n + '" target="_blank" rel="noopener" href="' + esc(a.whatsapp_url) + '">' + (a.tiene_push ? 'Enviar también por WhatsApp' : 'Enviar por WhatsApp') + '</a></article>'; }).join('') +
+          '<a class="btn dark" href="#/panel">Volver a la agenda</a></div>', {
+          wa: function (t) { window.open(t.getAttribute('href'), '_blank', 'noopener'); var b = $('#bd' + t.getAttribute('data-n')); if (b.className.indexOf('warn') !== -1) { b.className = 'badge ok'; b.textContent = 'Enviado por WhatsApp'; sent++; } upd(); }
+        });
+        var upd = function () { $('#pg').textContent = (af.filter(function (a) { return a.tiene_push; }).length + sent) + ' de ' + af.length + ' avisados'; };
+        upd();
+      } catch (e) { err(er, e); }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Mi negocio: enlace, QR, datos, fotos, equipo, servicios, horarios
+  // ------------------------------------------------------------------
+  function loadScript(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+  async function resizeImage(file, W, H) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Elegí una imagen JPG, PNG o WebP.');
+    var url = URL.createObjectURL(file), img = new Image();
+    await new Promise(function (ok, ko) { img.onload = ok; img.onerror = function () { ko(new Error('No pudimos leer esa imagen.')); }; img.src = url; });
+    var r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r, c = document.createElement('canvas');
+    c.width = W; c.height = H; c.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(url);
+    for (var q = 0.85; q > 0.3; q -= 0.15) {
+      var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/webp', q); });
+      if (!blob || blob.type !== 'image/webp') blob = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', q); });
+      if (blob.size < 1000000) return blob;
+    }
+    throw new Error('La imagen es demasiado grande.');
+  }
+  async function viewNegocio() {
+    var H = location.hash;
+    if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
+    K.loading();
+    var eq; try { await loadMe(true); eq = await equipo(true); } catch (e) { return K.fail(e, '#/panel'); }
+    var s = shop(), url = K.link(s.slug), cover = K.photoUrl(s.cover_path), logo = K.photoUrl(s.logo_path);
+    var html = '<header class="adm-head"><span class="small">Panel</span><h1 style="margin:0;font-size:24px">Mi negocio</h1></header><div class="pad" style="padding-top:16px;padding-bottom:16px;gap:20px">' + banner() +
+      '<section class="card stack"><b>Tu enlace para clientes</b><a href="' + esc(url) + '" target="_blank" rel="noopener" style="word-break:break-all;font-weight:600">' + esc(url) + '</a>' +
+      '<div class="grid2"><button type="button" class="btn ghost sm" data-act="copiar">Copiar</button><button type="button" class="btn ghost sm" data-act="compartir">Compartir</button></div>' +
+      '<div class="qr" id="qr"><span class="small">Generando QR…</span></div><button type="button" class="btn outline sm" data-act="qrpng">Descargar QR para imprimir</button>' +
+      '<span class="small">Ponelo en la bio de Instagram, en WhatsApp Business y en el mostrador.</span></section>' +
+      (K.pushSupported() ? '<section class="card stack"><b>Avisos en este celular</b><span class="small">Recibí una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">' + (window.Notification && Notification.permission === 'granted' ? 'Volver a vincular este celular' : 'Activar avisos') + '</button></section>' : '') +
+      '<section class="stack"><h2 class="h2">Fotos</h2><div class="phcover" style="' + (cover ? 'background-image:url(&quot;' + esc(cover) + '&quot;)' : '') + '">' + (cover ? '' : 'Sin portada') + '<div class="phlogo" style="' + (logo ? 'background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent' : '') + '">' + esc(K.initials(s.business_name)) + '</div></div>' +
+      '<div class="grid2" style="margin-top:34px"><label class="btn ghost sm upl">Cambiar portada<input type="file" accept="image/png,image/jpeg,image/webp" id="upC"></label><label class="btn ghost sm upl">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" id="upL"></label></div>' +
+      '<div class="grid2">' + (cover ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmC">Quitar portada</button>' : '<span></span>') + (logo ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmL">Quitar foto</button>' : '') + '</div>' +
+      '<p class="small">La portada va arriba de tu página (ideal horizontal). La foto, en el cuadrado: tu logo o una foto tuya. La achicamos sola.</p></section>';
+    // Profesionales
+    html += '<section class="stack"><h2 class="h2">Profesionales</h2><p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno.</p>' + eq.profesionales.map(function (p) {
+      var hs = p.horarios.length ? DIAS.filter(function (d) { return p.horarios.some(function (h) { return h.dia === d[0]; }); }).map(function (d) { return d[1] + ' ' + p.horarios.filter(function (h) { return h.dia === d[0]; }).map(function (h) { return h.desde + '–' + h.hasta; }).join(' y '); }).join(' · ') : 'Sin horarios: no recibe reservas';
+      return '<article class="card stack' + (p.activo ? '' : ' off') + '"><div class="row-between"><div><b style="font-size:16px;display:block">' + esc(p.nombre) + '</b><span class="small">' + (p.activo ? 'Recibe reservas' : 'En pausa') + '</span></div><span class="switch"><input type="checkbox" data-actpro="' + p.id + '"' + (p.activo ? ' checked' : '') + ' aria-label="Activo: ' + esc(p.nombre) + '"><span></span></span></div>' +
+        '<div class="chips">' + eq.servicios.map(function (sv) { var on = p.servicios.indexOf(sv.id) !== -1; return '<button type="button" class="chip sm acc" data-act="ps" data-p="' + p.id + '" data-s="' + sv.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(sv.nombre) + '</button>'; }).join('') + '</div>' +
+        '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button></article>';
+    }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">+ Agregar profesional</button></section>';
+    // Servicios
+    html += '<section class="stack"><h2 class="h2">Servicios</h2>' + (eq.servicios.length ? eq.servicios.map(function (sv) {
+      var who = eq.profesionales.filter(function (p) { return p.servicios.indexOf(sv.id) !== -1; }).map(function (p) { return p.nombre; });
+      return '<div class="item' + (sv.activo ? '' : ' off') + '"><div class="top"><span class="who"><b>' + esc(sv.nombre) + '</b><span>' + sv.duracion + ' min · ' + money(sv.precio) + ' · ' + esc(who.join(', ') || 'nadie lo hace') + '</span></span><span class="switch"><input type="checkbox" data-actsvc="' + sv.id + '"' + (sv.activo ? ' checked' : '') + ' aria-label="Ofrecer ' + esc(sv.nombre) + '"><span></span></span></div><button type="button" class="mini" data-act="editsvc" data-s="' + sv.id + '">Editar</button></div>';
+    }).join('') : '<p class="note warn">Todavía no cargaste servicios. Sin servicios no se puede reservar.</p>') + '<button type="button" class="btn ghost sm" data-act="addsvc">+ Agregar servicio</button></section>';
+    // Datos y reglas
+    html += '<section class="stack"><h2 class="h2">Datos y reglas</h2><form id="fd" class="stack" style="gap:12px" novalidate>' +
+      '<label class="field">Nombre<input type="text" id="dn" maxlength="80" value="' + esc(s.business_name) + '"></label>' +
+      '<label class="field">Rubro<select id="dr">' + rubroOpts(s.business_type) + '</select></label>' +
+      '<label class="field">WhatsApp<input type="tel" id="dw" inputmode="tel" value="' + esc(s.whatsapp_phone || '') + '"></label>' +
+      '<label class="field">Dirección (opcional)<input type="text" id="da" maxlength="200" value="' + esc(s.address || '') + '"></label>' +
+      '<label class="field">Descripción corta (opcional)<textarea id="dd" maxlength="500">' + esc(s.about || '') + '</textarea></label>' +
+      '<label class="field">Instagram (opcional)<input type="text" id="di" maxlength="60" placeholder="@tunegocio" value="' + esc(s.instagram || '') + '"></label>' +
+      '<label class="field">Color de tu página<input type="color" id="dc" value="' + esc(/^#[0-9a-f]{6}$/i.test(s.color_primary || '') ? s.color_primary : '#4B2FE0') + '" style="padding:4px;height:50px"></label>' +
+      '<label class="field">Link de pago para señas (opcional)<input type="url" id="ds" placeholder="https://mpago.la/..." value="' + esc(s.deposit_link || '') + '"><span class="hint">Por ejemplo tu link de Mercado Pago. K-len no cobra ni guarda tarjetas.</span></label>' +
+      '<label class="field">¿Con cuántos días de anticipación pueden reservar?<input type="number" id="dmax" min="1" max="90" value="' + (s.max_booking_days_ahead || 5) + '"></label>' +
+      '<label class="field">Pueden cancelar o cambiar hasta (horas antes)<input type="number" id="dcan" min="0" max="72" value="' + Math.round((s.min_cancel_notice_minutes || 0) / 60) + '"></label>' +
+      '<label class="row-between"><span><b style="font-size:15px;display:block">Confirmar las reservas solas</b><span class="small">Si lo apagás, cada reserva te queda "pendiente" hasta que la confirmes.</span></span><span class="switch"><input type="checkbox" id="dauto"' + (s.auto_confirm ? ' checked' : '') + '><span></span></span></label>' +
+      '<label class="row-between"><span><b style="font-size:15px;display:block">Lista de espera automática</b><span class="small">Si alguien cancela, se ofrece el horario a quien quería venir antes.</span></span><span class="switch"><input type="checkbox" id="dlis"' + (s.offers_mode !== 'off' ? ' checked' : '') + '><span></span></span></label>' +
+      '<p class="note err" id="der" hidden></p><button type="submit" class="btn primary sm">Guardar datos</button></form></section>' +
+      '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button><p class="small center">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p></div>' + nav('negocio');
+    var proBy = function (id) { return eq.profesionales.filter(function (p) { return p.id === id; })[0]; };
+    var svcBy = function (id) { return eq.servicios.filter(function (x) { return x.id === id; })[0]; };
+    if (H !== location.hash) return; K.render(html, {
+      copiar: async function () { try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); } catch (e) { toast(url); } },
+      compartir: async function () { if (navigator.share) { try { await navigator.share({ title: s.business_name, text: 'Reservá tu turno en ' + s.business_name, url: url }); } catch (e) { /* cancelado */ } } else { try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); } catch (e) { toast(url); } } },
+      qrpng: function () {
+        var svg = $('#qr svg'); if (!svg) return;
+        var img = new Image(), c = document.createElement('canvas'); c.width = c.height = 1024;
+        img.onload = function () { var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024); g.drawImage(img, 0, 0, 1024, 1024); var a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'qr-' + s.slug + '.png'; a.click(); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      },
+      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); toast('Listo: te avisamos cada reserva en este celular.'); } catch (e) { toast(K.errMsg(e)); } t.disabled = false; },
+      rmC: function () { fotos(null, 'cover'); }, rmL: function () { fotos(null, 'logo'); },
+      ps: async function (t) {
+        var p = proBy(t.getAttribute('data-p')), sid = t.getAttribute('data-s'), on = p.servicios.indexOf(sid) !== -1;
+        var list = on ? p.servicios.filter(function (x) { return x !== sid; }) : p.servicios.concat([sid]);
+        if (!list.length) return toast(p.nombre + ' tiene que hacer al menos un servicio.');
+        try { await rpc('admin_profesional_servicios', { p_professional_id: p.id, p_service_ids: list }); toast(on ? p.nombre + ' ya no ofrece ' + svcBy(sid).nombre + '.' : p.nombre + ' ahora ofrece ' + svcBy(sid).nombre + '.'); viewNegocio(); } catch (e) { toast(K.errMsg(e)); }
+      },
+      horas: function (t) { sheetHoras(proBy(t.getAttribute('data-p'))); },
+      addpro: function () { sheetAddPro(eq); },
+      addsvc: function () { sheetSvc(eq, null); },
+      editsvc: function (t) { sheetSvc(eq, svcBy(t.getAttribute('data-s'))); },
+      salir: async function () { await sb.auth.signOut(); P.me = null; P.equipo = null; location.hash = '#/entrar'; }
+    });
+    // QR
+    (async function () { try { if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); var q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag(6, 2); } catch (e) { $('#qr').innerHTML = '<span class="small">No se pudo generar el QR. Probá recargar.</span>'; } })();
+    $$('[data-actpro]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_profesional', { p_professional_id: i.getAttribute('data-actpro'), p_activo: i.checked }); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
+    $$('[data-actsvc]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_servicio', { p_service_id: i.getAttribute('data-actsvc'), p_activo: i.checked }); toast(i.checked ? 'El servicio vuelve a aparecer.' : 'Servicio en pausa: los clientes no lo ven.'); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
+    async function fotos(file, kind) {
+      try {
+        var cur = { logo: s.logo_path, cover: s.cover_path }, old = cur[kind];
+        if (file) {
+          toast('Subiendo…');
+          var blob = await resizeImage(file, kind === 'cover' ? 1200 : 400, kind === 'cover' ? 500 : 400);
+          var path = s.id + '/' + kind + '-' + Date.now() + (blob.type === 'image/webp' ? '.webp' : '.jpg');
+          var up = await sb.storage.from(C.BUCKET || 'negocios').upload(path, blob, { contentType: blob.type, upsert: false });
+          if (up.error) throw up.error;
+          cur[kind] = path;
+        } else cur[kind] = null;
+        await rpc('admin_fotos', { p_logo_path: cur.logo, p_portada_path: cur.cover });
+        if (old) sb.storage.from(C.BUCKET || 'negocios').remove([old]).catch(function () { /* queda huérfano */ });
+        toast(file ? 'Foto actualizada. Ya se ve en tu página.' : 'Foto quitada.'); viewNegocio();
+      } catch (e) { toast(e.message && /^(Elegí|No pudimos|La imagen)/.test(e.message) ? e.message : K.errMsg(e)); }
+    }
+    $('#upC').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'cover'); };
+    $('#upL').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'logo'); };
+    $('#fd').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var er = $('#der'), dep = $('#ds').value.trim();
+      if ($('#dn').value.trim().length < 2) return err(er, 'Escribí el nombre del negocio.');
+      if (dep && !/^https:\/\/\S+$/.test(dep)) return err(er, 'El link de pago tiene que empezar con https://');
+      var maxd = Math.min(Math.max(parseInt($('#dmax').value, 10) || 5, 1), 90), can = Math.min(Math.max(parseInt($('#dcan').value, 10) || 0, 0), 72);
+      var r = await sb.from('shops').update({
+        business_name: $('#dn').value.trim(), business_type: $('#dr').value, whatsapp_phone: normTel($('#dw').value) || null,
+        address: $('#da').value.trim() || null, about: $('#dd').value.trim() || null, instagram: $('#di').value.trim().replace(/^@/, '') || null,
+        color_primary: $('#dc').value, deposit_link: dep || null, max_booking_days_ahead: maxd,
+        min_cancel_notice_minutes: can * 60, min_reschedule_notice_minutes: can * 60,
+        auto_confirm: $('#dauto').checked, offers_mode: $('#dlis').checked ? 'auto' : 'off'
+      }).eq('id', s.id);
+      if (r.error) return err(er, r.error);
+      er.hidden = true; toast('Datos guardados.'); viewNegocio();
+    };
+  }
+  function sheetHoras(p) {
+    var by = {}; p.horarios.forEach(function (h) { (by[h.dia] = by[h.dia] || []).push(h); });
+    var row = function (d) {
+      var hs = by[d[0]] || [], on = hs.length > 0, a = hs[0] || { desde: '09:00', hasta: '13:00' }, b = hs[1];
+      return '<div class="hours-row"><label class="check" style="font-weight:600;color:var(--ink)"><input type="checkbox" data-on="' + d[0] + '"' + (on ? ' checked' : '') + '>' + d[1] + '</label><div class="times" data-t="' + d[0] + '"' + (on ? '' : ' hidden') + '>' +
+        '<input type="time" data-a1="' + d[0] + '" value="' + a.desde + '" aria-label="' + d[1] + ' desde"> a <input type="time" data-a2="' + d[0] + '" value="' + a.hasta + '" aria-label="' + d[1] + ' hasta">' +
+        '<span data-b="' + d[0] + '"' + (b ? '' : ' hidden') + '> y <input type="time" data-b1="' + d[0] + '" value="' + (b ? b.desde : '14:00') + '" aria-label="' + d[1] + ' desde (tarde)"> a <input type="time" data-b2="' + d[0] + '" value="' + (b ? b.hasta : '20:00') + '" aria-label="' + d[1] + ' hasta (tarde)"></span>' +
+        '<button type="button" class="mini" data-act="corte" data-d="' + d[0] + '">' + (b ? 'Sin corte' : '+ Corte') + '</button></div></div>';
+    };
+    var sh = K.sheet('<h2 class="h2">Horarios de ' + esc(p.nombre) + '</h2><p class="small">Marcá los días que atiende. "+ Corte" agrega una segunda franja (por ejemplo, si cerrás al mediodía).</p>' + DIAS.map(row).join('') +
+      '<button type="button" class="btn ghost sm" data-act="copiar">Copiar el lunes a todos los días marcados</button><p class="note err" id="he" hidden></p><button type="button" class="btn primary" data-act="ok">Guardar horarios</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+      corte: function (b, close, bg) { var d = b.getAttribute('data-d'), sp = bg.querySelector('[data-b="' + d + '"]'); sp.hidden = !sp.hidden; b.textContent = sp.hidden ? '+ Corte' : 'Sin corte'; },
+      copiar: function (b, close, bg) {
+        var g = function (k) { return bg.querySelector('[data-' + k + '="1"]').value; }, bOn = !bg.querySelector('[data-b="1"]').hidden;
+        DIAS.forEach(function (d) { if (d[0] === 1 || !bg.querySelector('[data-on="' + d[0] + '"]').checked) return; ['a1', 'a2', 'b1', 'b2'].forEach(function (k) { bg.querySelector('[data-' + k + '="' + d[0] + '"]').value = g(k); }); bg.querySelector('[data-b="' + d[0] + '"]').hidden = !bOn; bg.querySelector('[data-act=corte][data-d="' + d[0] + '"]').textContent = bOn ? 'Sin corte' : '+ Corte'; });
+      },
+      ok: async function (b, close, bg) {
+        var out = [];
+        DIAS.forEach(function (d) {
+          if (!bg.querySelector('[data-on="' + d[0] + '"]').checked) return;
+          out.push({ dia: d[0], desde: bg.querySelector('[data-a1="' + d[0] + '"]').value, hasta: bg.querySelector('[data-a2="' + d[0] + '"]').value });
+          if (!bg.querySelector('[data-b="' + d[0] + '"]').hidden) out.push({ dia: d[0], desde: bg.querySelector('[data-b1="' + d[0] + '"]').value, hasta: bg.querySelector('[data-b2="' + d[0] + '"]').value });
+        });
+        b.disabled = true;
+        try { await rpc('admin_guardar_horarios', { p_professional_id: p.id, p_horarios: out }); close(); toast('Horarios guardados.'); viewNegocio(); }
+        catch (e) { b.disabled = false; err(bg.querySelector('#he'), e); }
+      }
+    });
+    $$('[data-on]', sh.el).forEach(function (c) { c.onchange = function () { sh.el.querySelector('[data-t="' + c.getAttribute('data-on') + '"]').hidden = !c.checked; }; });
+  }
+  function sheetAddPro(eq) {
+    var sel = eq.servicios.map(function (s) { return s.id; });
+    var chips = function () { return eq.servicios.map(function (s) { return '<button type="button" class="chip sm acc" data-act="s" data-s="' + s.id + '" aria-pressed="' + (sel.indexOf(s.id) !== -1) + '">' + esc(s.nombre) + '</button>'; }).join(''); };
+    K.sheet('<h2 class="h2">Agregar profesional</h2><label class="field">Nombre<input type="text" id="pn" maxlength="60"></label><p class="label">¿Qué servicios hace?</p><div class="chips" id="pc">' + (eq.servicios.length ? chips() : '<span class="small">Primero cargá servicios.</span>') + '</div><p class="note err" id="pe" hidden></p>' +
+      '<button type="button" class="btn primary" data-act="ok">Agregar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button><p class="small">Después cargale sus horarios de atención.</p>', {
+      s: function (b, close, bg) { var id = b.getAttribute('data-s'); sel = sel.indexOf(id) !== -1 ? sel.filter(function (x) { return x !== id; }) : sel.concat([id]); bg.querySelector('#pc').innerHTML = chips(); },
+      ok: async function (b, close, bg) {
+        var n = bg.querySelector('#pn').value.trim();
+        if (!n) return err(bg.querySelector('#pe'), 'Escribí el nombre.');
+        if (!sel.length) return err(bg.querySelector('#pe'), K.ERR.ELEGI_AL_MENOS_UN_SERVICIO);
+        b.disabled = true;
+        try { await rpc('admin_crear_profesional', { p_nombre: n, p_service_ids: sel }); close(); toast(n + ' ya aparece para que lo elijan. Cargale los horarios.'); viewNegocio(); }
+        catch (e) { b.disabled = false; err(bg.querySelector('#pe'), e); }
+      }
+    });
+  }
+  function sheetSvc(eq, sv) {
+    var pros = eq.profesionales.filter(function (p) { return p.activo; }).map(function (p) { return p.id; }), sel = pros.slice();
+    var chips = function () { return eq.profesionales.map(function (p) { return '<button type="button" class="chip sm acc" data-act="p" data-p="' + p.id + '" aria-pressed="' + (sel.indexOf(p.id) !== -1) + '">' + esc(p.nombre) + '</button>'; }).join(''); };
+    var durs = [10, 15, 20, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240];
+    if (sv && durs.indexOf(sv.duracion) === -1) durs.push(sv.duracion);
+    K.sheet('<h2 class="h2">' + (sv ? 'Editar servicio' : 'Agregar servicio') + '</h2><label class="field">Nombre<input type="text" id="sn" maxlength="80" value="' + esc(sv ? sv.nombre : '') + '"></label>' +
+      '<div class="grid2"><label class="field">Duración<select id="sd">' + opts(durs.sort(function (a, b) { return a - b; }).map(function (d) { return [d, d + ' min']; }), sv ? sv.duracion : 30) + '</select></label>' +
+      '<label class="field">Precio<input type="text" inputmode="numeric" id="sp" value="' + (sv ? Math.round(sv.precio) : '') + '" placeholder="$"></label></div>' +
+      (sv ? '<label class="field">Seña (opcional)<input type="text" inputmode="numeric" id="ss" placeholder="Sin seña"></label><label class="field">Descripción (opcional)<input type="text" id="sx" maxlength="500"></label>' : '<p class="label">¿Quién lo hace?</p><div class="chips" id="sc">' + chips() + '</div>') +
+      '<p class="note err" id="se" hidden></p><button type="button" class="btn primary" data-act="ok">' + (sv ? 'Guardar' : 'Agregar') + '</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+      p: function (b, close, bg) { var id = b.getAttribute('data-p'); sel = sel.indexOf(id) !== -1 ? sel.filter(function (x) { return x !== id; }) : sel.concat([id]); bg.querySelector('#sc').innerHTML = chips(); },
+      ok: async function (b, close, bg) {
+        var n = bg.querySelector('#sn').value.trim(), d = +bg.querySelector('#sd').value, pr = +String(bg.querySelector('#sp').value).replace(/\D/g, '') || 0, e = bg.querySelector('#se');
+        if (!n) return err(e, 'Escribí el nombre del servicio.');
+        b.disabled = true;
+        try {
+          if (sv) {
+            var sena = +String(bg.querySelector('#ss').value).replace(/\D/g, '') || null, ds = bg.querySelector('#sx').value.trim() || null;
+            var r = await sb.from('services').update({ name: n, duration_minutes: d, price: pr, deposit_amount: sena, description: ds, updated_at: new Date().toISOString() }).eq('id', sv.id);
+            if (r.error) throw r.error;
+          } else {
+            if (!sel.length) throw new Error('ELEGI_AL_MENOS_UN_PROFESIONAL');
+            await rpc('admin_crear_servicio', { p_nombre: n, p_duracion: d, p_precio: pr, p_professional_ids: sel });
+          }
+          close(); toast(sv ? 'Servicio guardado.' : n + ' ya aparece en tu página.'); viewNegocio();
+        } catch (x) { b.disabled = false; err(e, x); }
+      }
+    });
+    if (sv) sb.from('services').select('deposit_amount,description').eq('id', sv.id).single().then(function (r) { if (r.data) { var bg = document.querySelector('.sheet'); if (!bg) return; if (r.data.deposit_amount) bg.querySelector('#ss').value = Math.round(r.data.deposit_amount); if (r.data.description) bg.querySelector('#sx').value = r.data.description; } });
+  }
+
+  // ------------------------------------------------------------------
+  // Números: cuánta plata entró
+  // ------------------------------------------------------------------
+  async function viewNumeros() {
+    var H = location.hash;
+    if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
+    var hoy = K.todayISO(), L = { hoy: 1, semana: 7, mes: 30 }[P.per], desde = K.addDays(hoy, 1 - L);
+    K.loading();
+    var r; try { r = await rpc('admin_resumen_caja', { p_desde: desde, p_hasta: hoy }); } catch (e) { return K.fail(e, '#/panel'); }
+    var T = Number(r.total), TP = Number(r.periodo_anterior_total), pct = TP ? Math.round((T - TP) / TP * 100) : null;
+    var lbl = { hoy: ['Hoy', 'ayer'], semana: ['Últimos 7 días', 'los 7 días anteriores'], mes: ['Últimos 30 días', 'los 30 días anteriores'] }[P.per];
+    var bars = function (rows, key) {
+      if (!rows.length) return '<p class="small">Todavía no hay cobros en este período.</p>';
+      var m = Math.max.apply(null, rows.map(function (x) { return Number(x.total); })) || 1;
+      return rows.map(function (x) { return '<div class="hbar"><div class="hbt"><b>' + esc(key(x)) + '</b><span>' + money(x.total) + ' · ' + x.cobros + (x.cobros === 1 ? ' cobro' : ' cobros') + '</span></div><div class="track"><div class="fill" style="width:' + (Number(x.total) / m * 100) + '%"></div></div></div>'; }).join('');
+    };
+    var medioName = function (k) { return (MEDIOS.filter(function (m) { return m[0] === k; })[0] || [k, k])[1]; };
+    var days = []; for (var i = L - 1; i >= 0; i--) days.push(K.addDays(hoy, -i));
+    var byDay = {}; r.por_dia.forEach(function (x) { byDay[x.dia] = Number(x.total); });
+    var mx = Math.max.apply(null, days.map(function (d) { return byDay[d] || 0; })) || 1;
+    var txt = 'Resumen de ' + shop().business_name + ' · ' + lbl[0].toLowerCase() + '\nTotal: ' + money(T) + ' (' + r.cobros + ' cobros)\nPromedio por turno: ' + money(r.ticket_promedio) +
+      (r.por_medio.length ? '\n\nPor medio de pago:\n' + r.por_medio.map(function (x) { return '• ' + medioName(x.medio) + ': ' + money(x.total); }).join('\n') : '') +
+      (r.por_profesional.length > 1 ? '\n\nPor profesional:\n' + r.por_profesional.map(function (x) { return '• ' + x.profesional + ': ' + money(x.total); }).join('\n') : '') + '\n\nHecho con K-len';
+    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">' + esc(shop().business_name) + ' · Caja</span><h1 style="margin:0;font-size:24px">¿Cuánta plata entró?</h1>' +
+      '<div class="seg" role="group" aria-label="Período">' + [['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes']].map(function (o) { return '<button type="button" data-act="per" data-v="' + o[0] + '" aria-pressed="' + (P.per === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<div><span class="small">' + lbl[0] + '</span><div class="display" style="font-size:44px;font-weight:700;line-height:1.05">' + money(T) + '</div>' + (pct === null ? '' : '<span style="font-size:14px;color:' + (pct >= 0 ? '#9FF0C8' : '#FFB4A6') + '">' + (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '% contra ' + lbl[1] + '</span>') + '</div>' +
+      '<div class="grid3"><div class="stat"><b>' + r.cobros + '</b><span>cobros</span></div><div class="stat"><b>' + money(r.ticket_promedio) + '</b><span>promedio</span></div><div class="stat"><b>' + r.ausencias + '</b><span>ausencias</span></div></div></header>' +
+      '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px">' +
+      (r.sin_cobrar ? '<p class="note warn">Tenés ' + r.sin_cobrar + (r.sin_cobrar === 1 ? ' turno realizado' : ' turnos realizados') + ' sin cobrar (≈ ' + money(r.sin_cobrar_estimado) + '). Cobralos desde la agenda.</p>' : '') +
+      (L > 1 ? '<section class="card stack"><b>Por día</b><div class="bars">' + days.map(function (d) { return '<span' + (d === hoy ? ' class="today"' : '') + ' style="height:' + Math.max(2, (byDay[d] || 0) / mx * 100) + '%" title="' + esc(d.split('-').reverse().join('/')) + ': ' + money(byDay[d] || 0) + '"></span>'; }).join('') + '</div></section>' : '') +
+      '<section class="card stack"><b>Por medio de pago</b>' + bars(r.por_medio, function (x) { return medioName(x.medio); }) + '</section>' +
+      '<section class="card stack"><b>Por profesional</b>' + bars(r.por_profesional, function (x) { return x.profesional; }) + '</section>' +
+      '<section class="card stack"><b>Por servicio</b>' + bars(r.por_servicio, function (x) { return x.servicio; }) + '</section>' +
+      '<a class="btn primary sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Mandar el resumen por WhatsApp</a></div>' + nav('numeros'), {
+      per: function (t) { P.per = t.getAttribute('data-v'); viewNumeros(); }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Plataforma (dueño de K-len): aprobar, cobrar el abono y suspender
+  // ------------------------------------------------------------------
+  async function viewPlataforma() {
+    var H = location.hash;
+    if (!(await guard(true))) return;
+    if (!P.me.plataforma) { location.hash = '#/panel'; return; }
+    K.setTheme(); K.loading();
+    var list; try { list = await rpc('super_negocios'); } catch (e) { return K.fail(e, '#/'); }
+    var cfg = await sb.from('platform_settings').select('app_url').maybeSingle();
+    var pend = list.filter(function (x) { return x.estado === 'pending'; }).length, act = list.filter(function (x) { return x.activa; }).length;
+    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len</span><h1 style="margin:0;font-size:24px">Plataforma</h1><div class="grid3"><div class="stat"><b>' + list.length + '</b><span>negocios</span></div><div class="stat"><b>' + act + '</b><span>activos</span></div><div class="stat"><b>' + pend + '</b><span>por aprobar</span></div></div></header>' +
+      '<div class="pad" style="padding-top:16px;padding-bottom:16px">' + list.map(function (x) {
+        var st = x.estado === 'pending' ? ['Por aprobar', 'warn'] : x.estado === 'suspended' ? ['Suspendido', 'err'] : x.activa ? ['Activo', 'ok'] : ['Vencido', 'err'];
+        return '<article class="card stack"><div class="row-between"><div style="min-width:0"><b style="font-size:16px">' + esc(x.nombre) + '</b><p class="small">/' + esc(x.slug) + ' · ' + esc(x.email_duenio || '') + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
+          '<p class="small">' + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · ' + x.turnos_ultimos_30_dias + ' turnos en 30 días</p>' +
+          '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
+          (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
+          (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
+          '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a></div></article>';
+      }).join('') +
+      '<section class="card stack"><b>Dirección de la app</b><span class="small">Se usa en los enlaces que reciben los clientes.</span><label class="field">URL<input type="url" id="au" value="' + esc((cfg.data && cfg.data.app_url) || C.APP_URL || '') + '"></label><button type="button" class="btn ghost sm" data-act="cfg">Guardar</button></section>' +
+      (shop() ? '' : '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button>') + '</div>' + nav('plataforma'), {
+      act: function (t) {
+        var id = t.getAttribute('data-id');
+        K.sheet('<h2 class="h2">Activar ' + esc(t.getAttribute('data-n')) + '</h2><p class="small">Suma un mes desde hoy o desde el vencimiento, lo que sea más tarde.</p><label class="field">Monto cobrado (opcional)<input type="text" inputmode="numeric" id="am"></label><label class="field">Nota (opcional)<input type="text" id="an" placeholder="Ej.: transferencia"></label><button type="button" class="btn primary" data-act="ok">Activar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+          ok: async function (b, close, bg) { b.disabled = true; try { var r = await rpc('super_activar', { p_shop_id: id, p_hasta: null, p_monto: +String(bg.querySelector('#am').value).replace(/\D/g, '') || null, p_nota: bg.querySelector('#an').value.trim() || null }); close(); toast('Activo hasta ' + String(r.vence).split('-').reverse().join('/') + '.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
+        });
+      },
+      sus: function (t) {
+        var id = t.getAttribute('data-id');
+        K.sheet('<h2 class="h2">¿Suspender ' + esc(t.getAttribute('data-n')) + '?</h2><p class="sub">Sus clientes no van a poder reservar. Sus datos se conservan.</p><button type="button" class="btn danger" data-act="ok">Suspender</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+          ok: async function (b, close) { b.disabled = true; try { await rpc('super_suspender', { p_shop_id: id }); close(); toast('Negocio suspendido.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
+        });
+      },
+      cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
+      salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  K.panelRoute = function (p) {
+    switch (p[0]) {
+      case 'entrar': return viewEntrar();
+      case 'registro': return viewRegistro();
+      case 'nueva-clave': return viewNuevaClave();
+      case 'plataforma': return viewPlataforma();
+      case 'panel':
+        if (p[1] === 'nuevo') return viewNuevo();
+        if (p[1] === 'avisar') return viewAvisar();
+        if (p[1] === 'negocio') return viewNegocio();
+        if (p[1] === 'numeros') return viewNumeros();
+        return viewAgenda();
+    }
+  };
+
+  // Enlaces de Supabase (confirmar email, recuperar contraseña) llegan con #access_token
+  var authHash = /access_token=|type=recovery|error_description=/.test(location.hash);
+  sb.auth.onAuthStateChange(function (ev, s) {
+    P.session = s;
+    if (ev === 'SIGNED_OUT') { P.me = null; P.equipo = null; }
+    if (ev === 'PASSWORD_RECOVERY') { authHash = false; location.hash = '#/nueva-clave'; return; }
+    if (ev === 'SIGNED_IN' && authHash) { authHash = false; P.me = null; location.hash = '#/panel'; }
+  });
+  if (authHash) {
+    if (/error_description=/.test(location.hash)) { authHash = false; K.fail('El enlace venció o ya se usó. Pedí uno nuevo.', '#/entrar'); }
+    else setTimeout(function () { if (authHash) { authHash = false; location.hash = '#/entrar'; } }, 4000);
+  } else K.route();
+})();

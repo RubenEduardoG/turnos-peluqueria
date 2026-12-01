@@ -2,7 +2,7 @@
 # Pruebas SQL contra un PostgreSQL local (15 o superior, con btree_gist).
 #   1. crea una base limpia turnos_test y carga test/supabase_shim.sql
 #   2. aplica sql/*.sql en orden, salvo 004 (Storage) y 009 (pg_cron),
-#      que se prueban directamente en Supabase
+#      y 012 (push), que se prueban directamente en Supabase
 #   3. corre test/pruebas.sql y la prueba de concurrencia
 # Uso: bash test/correr_pruebas.sh   (con PGHOST/PGPORT/PGUSER si hace falta)
 set -euo pipefail
@@ -14,7 +14,7 @@ export PGOPTIONS="-c search_path=public,extensions"
 $P -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $P -d "$DB" -f test/supabase_shim.sql
 for f in sql/*.sql; do
-  case "$f" in sql/004_*|sql/009_*) continue ;; esac
+  case "$f" in sql/004_*|sql/009_*|sql/012_*) continue ;; esac
   $P -d "$DB" -f "$f"
 done
 $P -d "$DB" -f test/pruebas.sql

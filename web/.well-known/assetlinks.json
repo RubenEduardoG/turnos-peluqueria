@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "ar.com.klen.app",
+    "sha256_cert_fingerprints": ["REEMPLAZAR_CON_LA_HUELLA_SHA256_DE_PLAY_CONSOLE"]
+  }
+}]
