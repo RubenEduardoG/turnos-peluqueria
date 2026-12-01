@@ -137,6 +137,9 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 .bars span.today{background:var(--accent2)}
 .hbar{display:flex;flex-direction:column;gap:5px}.hbar .hbt{display:flex;justify-content:space-between;gap:8px;font-size:14px}.hbar .hbt b{font-weight:600}
 .hbar .track{height:10px;border-radius:999px;background:var(--bg);overflow:hidden}.hbar .fill{height:100%;border-radius:999px;background:var(--accent)}
+.pw{position:relative;display:flex}.pw input{flex:1;padding-right:52px !important}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:var(--muted);border-radius:10px;display:flex;align-items:center;justify-content:center}
+.pw-eye[aria-pressed="true"]{color:var(--accent)}
 .sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .switch{position:relative;width:52px;height:30px;flex:none}.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.switch span{position:absolute;inset:0;border-radius:999px;background:#C9C3E0;transition:background .15s;pointer-events:none}.switch span::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.switch input:checked+span{background:var(--accent)}.switch input:checked+span::after{transform:translateX(22px)}.switch input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .off{opacity:.55}
@@ -289,7 +292,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     <label class="field">Nombre del negocio<input type="text" id="regName" value="Estudio Luna"></label>
     <label class="field">Rubro<select id="regRubro"><option>Barbería</option><option>Peluquería</option><option>Uñas</option><option selected>Estética</option><option>Masajes</option><option>Spa</option><option>Tatuajes</option><option>Salud</option><option>Psicología</option><option>Nutrición</option><option>Entrenamiento</option><option>Clases</option><option>Mascotas</option><option>Otro</option></select></label>
     <label class="field">WhatsApp del negocio<input type="tel" value="11 5555 0000"></label>
-    <label class="field">Email<input type="email" value="hola@ejemplo.com" autocomplete="email"></label>
+    <label class="field">Email<input type="email" id="regEmail" value="hola@ejemplo.com" autocomplete="email"></label>
+    <label class="field">Contraseña (mínimo 8 caracteres)<span class="pw"><input type="password" id="regPass" autocomplete="new-password" minlength="8"><button type="button" class="pw-eye" data-eye="regPass" aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+    <label class="field">Repetí la contraseña<span class="pw"><input type="password" id="regPass2" autocomplete="new-password" minlength="8"><button type="button" class="pw-eye" data-eye="regPass2" aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+    <p class="note" id="regErr" role="alert" style="background:var(--warn-bg);color:var(--warn-ink)" hidden></p>
     <div class="card" style="display:flex;flex-direction:column;gap:4px"><span class="small">Tu enlace para compartir</span><b style="font-size:16px;word-break:break-all" id="regSlug"></b><span class="small">También te damos un QR para el mostrador y tus redes.</span></div>
   </div>
   <div class="pad" id="regDone" hidden style="padding-top:12px">
@@ -300,10 +306,31 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   <div class="foot" id="regFoot"><button type="button" class="btn cta" id="regSend" style="background:var(--coral)">Crear mi cuenta</button><p class="small" style="text-align:center">Primer mes gratis. Después, un abono mensual.</p></div>
 </section>
 
+<!-- 6b · Ingreso al panel -->
+<section class="screen" data-screen="login" aria-label="Ingresar al panel del negocio">
+  <div class="pad" style="padding-top:48px;gap:16px">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px">
+      <svg aria-hidden="true" width="64" height="64" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg>
+      <h1 class="h1" style="text-align:center">Panel del negocio</h1>
+      <p class="sub" style="text-align:center;font-size:14px">Entrá con tu email y tu contraseña.</p>
+    </div>
+    <form id="loginForm" style="display:flex;flex-direction:column;gap:14px" novalidate>
+      <label class="field">Email<input type="email" id="logEmail" autocomplete="username" placeholder="tu@email.com"></label>
+      <label class="field">Contraseña<span class="pw"><input type="password" id="logPass" autocomplete="current-password" minlength="8"><button type="button" class="pw-eye" data-eye="logPass" aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <p class="note" id="logErr" role="alert" style="background:var(--warn-bg);color:var(--warn-ink)" hidden></p>
+      <button type="submit" class="btn primary">Entrar</button>
+    </form>
+    <button type="button" class="btn sm" id="forgot" style="background:transparent;color:var(--accent);min-height:44px">¿Olvidaste tu contraseña?</button>
+    <p class="note" id="forgotOk" role="status" style="background:var(--ok-bg);color:var(--accent-dark)" hidden></p>
+    <p class="small" style="text-align:center;margin-top:auto">¿Todavía no tenés cuenta? <a href="#registro">Registrá tu negocio</a></p>
+    <p class="small" style="text-align:center;padding-bottom:20px">Demo: cualquier email y una contraseña de 8 caracteres o más.</p>
+  </div>
+</section>
+
 <!-- 7 · Agenda del negocio -->
 <section class="screen" data-screen="agenda" aria-label="Agenda del día">
   <header class="adm-head">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><span style="font-size:13px;color:#CFC8EA"><span class="js-bizname"></span> · Hoy</span><h1 style="margin:0;font-size:24px;font-weight:600">Sábado 21/11</h1></div><button type="button" class="btn sm" data-go="cancelar" style="width:auto;min-height:44px;padding:0 14px;background:#fff;color:var(--ink);font-size:14px">Bloquear y avisar</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><span style="font-size:13px;color:#CFC8EA"><span class="js-bizname"></span> · Hoy · <button type="button" id="logout" style="background:none;border:0;color:#fff;text-decoration:underline;font-size:13px;padding:6px 0;min-height:32px">Salir</button></span><h1 style="margin:0;font-size:24px;font-weight:600">Sábado 21/11</h1></div><button type="button" class="btn sm" data-go="cancelar" style="width:auto;min-height:44px;padding:0 14px;background:#fff;color:var(--ink);font-size:14px">Bloquear y avisar</button></div>
     <div class="chips" id="admStaff" role="group" aria-label="Ver agenda de"></div>
     <div class="grid3"><div class="stat"><b>5</b><span>turnos</span></div><div class="stat"><b>1</b><span>ofrecido</span></div><div class="stat"><b>$ [—]</b><span>estimado</span></div></div>
   </header>
@@ -505,8 +532,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     if (b.stripes) st.style.background = 'repeating-linear-gradient(135deg,' + b.accent + ' 0 14px,#fff 14px 28px,' + b.accent2 + ' 28px 42px,#fff 42px 56px)';
   }
 
+  var PUBLIC_SCREENS = ['inicio', 'main', 'horario', 'datos', 'misturnos', 'oferta', 'registro', 'login'];
   function go(name) {
     if (state.solo && name === 'inicio') name = 'main';
+    if (PUBLIC_SCREENS.indexOf(name) === -1 && !state.logged) { state.after = name; name = 'login'; }
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.dataset.screen === name); });
     var admin = clientScreens.indexOf(name) === -1;
     $$('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.app === 'admin') === admin)); });
@@ -621,7 +650,12 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   // Registro
   function slugify(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tu-negocio'; }
   $('#regName').addEventListener('input', render);
-  $('#regSend').onclick = function () { $('#regForm').hidden = true; $('#regFoot').hidden = true; $('#regDone').hidden = false; };
+  $('#regSend').onclick = function () {
+    var e = $('#regEmail').value.trim(), a = $('#regPass').value, b2 = $('#regPass2').value, err = $('#regErr');
+    var msg = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? 'Escribí un email válido.' : a.length < 8 ? 'La contraseña tiene que tener al menos 8 caracteres.' : a !== b2 ? 'Las contraseñas no coinciden.' : '';
+    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    err.hidden = true; state.logged = e; $('#regForm').hidden = true; $('#regFoot').hidden = true; $('#regDone').hidden = false;
+  };
 
   // Panel de cancelación
   var ranges = [['Desde ahora hasta el cierre', 'Hoy, de 14:00 a 20:00', 2], ['Un rango de horas', 'Elegí día, hora de inicio y fin', 1], ['Días completos o vacaciones', 'Elegí desde qué día hasta qué día', 0]];
@@ -911,6 +945,22 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     $('#eqSvcName').value = ''; $('#eqSvcPrice').value = ''; $('#eqAddSvc').hidden = true; $('#eqAddSvcBtn').hidden = false;
     eqMsg(n + ' ya aparece en tu página de reservas.'); render();
   };
+
+  // Ingreso con contraseña
+  $$('[data-eye]').forEach(function (b) { b.onclick = function () { var i = document.getElementById(b.dataset.eye), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); }; });
+  $('#loginForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    var e = $('#logEmail').value.trim(), pass = $('#logPass').value, err = $('#logErr');
+    var msg = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? 'Escribí tu email.' : pass.length < 8 ? 'Email o contraseña incorrectos.' : '';
+    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    err.hidden = true; state.logged = e; $('#logPass').value = ''; go(state.after || 'agenda'); state.after = null;
+  };
+  $('#forgot').onclick = function () {
+    var e = $('#logEmail').value.trim(), ok = $('#forgotOk');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { $('#logErr').textContent = 'Escribí tu email arriba y tocá de nuevo.'; $('#logErr').hidden = false; return; }
+    $('#logErr').hidden = true; ok.hidden = false; ok.textContent = 'Si ' + e + ' tiene una cuenta, te mandamos un email para crear una contraseña nueva.';
+  };
+  $('#logout').onclick = function () { state.logged = false; go('login'); };
 
   function render() {
     renderNumeros();
