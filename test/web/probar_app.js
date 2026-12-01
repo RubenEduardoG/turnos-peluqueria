@@ -68,7 +68,12 @@ const server = http.createServer((req, res) => {
   await page.click('text=Ver mis turnos'); await page.waitForSelector('article.card');
   check((await page.locator('article.card').count()) === 1, 'el turno aparece en Mis turnos sin cuenta');
   await shot('05-mis-turnos');
-  await page.click('[data-act=mover]'); await page.waitForSelector('.sheet .slot');
+  await page.click('[data-act=mover]'); await page.waitForSelector('.sheet .day');
+  for (let d = 0; d < 14; d++) {
+    await page.click('.sheet .day >> nth=' + d);
+    await page.waitForSelector('.sheet .slot, .sheet #pk .small');
+    if (await page.locator('.sheet .slot').count()) break;
+  }
   await page.click('.sheet .slot >> nth=0'); await page.click('#pkok'); await page.waitForSelector('text=Cambiaste tu turno');
   check(true, 'el cliente cambia su horario solo');
   await page.click('[data-act=cancel]'); await page.click('.sheet [data-act=si]'); await page.waitForSelector('text=Turno cancelado.');
@@ -130,8 +135,12 @@ const server = http.createServer((req, res) => {
 
   console.log('--- Diseño de la página');
   await page.click('a[href="#/panel/diseno"]'); await page.waitForSelector('.estilo');
-  check((await page.locator('.estilo').count()) === 4, 'el negocio elige entre 4 estilos');
-  await page.click('.estilo[data-e=nocturno]'); await page.click('[data-act=col][data-k=p][data-c="#B0175A"]');
+  check((await page.locator('[data-act=est]').count()) === 4, 'el negocio elige entre 4 estilos');
+  check((await page.locator('[data-act=mod]').count()) === 10, 'hay 10 modelos listos para elegir');
+  await page.click('[data-act=mod][data-i="8"]');
+  check((await page.getAttribute('#pv', 'data-estilo')) === 'fresco' && (await page.inputValue('#cp')).toLowerCase() === '#0284c7', 'un modelo pone estilo y colores de un toque');
+  await shot('09a-modelos');
+  await page.click('[data-act=est][data-e=nocturno]'); await page.click('[data-act=col][data-k=p][data-c="#B0175A"]');
   check((await page.getAttribute('#pv', 'data-estilo')) === 'nocturno', 'la vista previa cambia al instante');
   await shot('09b-diseno');
   await page.click('#go'); await page.waitForSelector('text=Diseño guardado');

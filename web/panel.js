@@ -595,6 +595,18 @@
     nocturno: ['Nocturno', 'Fondo oscuro, premium. Ideal barberías y tatuajes.'],
     clasico: ['Clásico', 'Franja tipo poste de barbería y letras fuertes.']
   };
+  var MODELOS = [
+    ['Rosa chicle', 'vibrante', '#D63A78', '#FFD1E0'],
+    ['Rosa y negro', 'nocturno', '#F06292', '#FFC2D6'],
+    ['Rojo pasión', 'vibrante', '#C62828', '#FFB547'],
+    ['Poste de barbería', 'clasico', '#B8232F', '#1D3FA8'],
+    ['Azul profundo', 'vibrante', '#1D3FA8', '#FF7A59'],
+    ['Negro y dorado', 'nocturno', '#D4AF37', '#F4F1EA'],
+    ['Blanco minimal', 'fresco', '#1A1530', '#E4E1EC'],
+    ['Gris urbano', 'clasico', '#4B5563', '#F5B301'],
+    ['Celeste cielo', 'fresco', '#0284C7', '#BAE6FD'],
+    ['Albiceleste', 'fresco', '#3B8FD0', '#F5C518']
+  ];
   var PRIM = ['#4B2FE0', '#1D3FA8', '#0E7C6E', '#B0175A', '#C2410C', '#7A5C3E', '#1A1530'];
   var SEG = ['#FF7A59', '#F07035', '#FFB547', '#C8F169', '#9FE3D2', '#FFC2D6', '#FFFFFF'];
   async function viewDiseno() {
@@ -610,6 +622,7 @@
     var sw = function (list, cur, k) { return list.map(function (c) { return '<button type="button" class="sw-c" data-act="col" data-k="' + k + '" data-c="' + c + '" aria-pressed="' + (c.toLowerCase() === cur.toLowerCase()) + '" aria-label="Color ' + c + '" style="background:' + c + '"></button>'; }).join(''); };
     K.render('<div class="head"><a class="back" href="#/panel/negocio" aria-label="Volver">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">Diseño de tu página</h1></div><div class="pad bottom" style="gap:18px">' +
       '<p class="small">Elegí cómo ven tus clientes tu página de reservas. El logo de K-len no cambia: esto es sólo tu página.</p>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">Modelos listos</h2><p class="small">Tocá uno y listo. Después podés retocar los colores.</p><div class="estilos">' + MODELOS.map(function (m, i) { return '<button type="button" class="estilo" data-act="mod" data-i="' + i + '" aria-pressed="' + (D.e === m[1] && D.p.toLowerCase() === m[2].toLowerCase() && D.q.toLowerCase() === m[3].toLowerCase()) + '">' + mini(m[1]).replace('data-mini="' + m[1] + '"', 'data-modelo="' + i + '"') + '<b style="font-size:14px">' + esc(m[0]) + '</b></button>'; }).join('') + '</div></section>' +
       '<section class="stack"><h2 class="h2" style="font-size:16px">Estilo</h2><div class="estilos">' + K.ESTILOS.map(function (e) { return '<button type="button" class="estilo" data-act="est" data-e="' + e + '" aria-pressed="' + (D.e === e) + '">' + mini(e) + '<b style="font-size:15px">' + ESTILO_INFO[e][0] + '</b><span class="small">' + ESTILO_INFO[e][1] + '</span></button>'; }).join('') + '</div></section>' +
       '<section class="stack"><h2 class="h2" style="font-size:16px">Color principal</h2><div class="swatches" id="sp">' + sw(PRIM, D.p, 'p') + '</div><label class="field" style="font-weight:500">Otro color<input type="color" id="cp" value="' + esc(D.p) + '" style="padding:4px;height:46px"></label></section>' +
       '<section class="stack"><h2 class="h2" style="font-size:16px">Color de detalle</h2><div class="swatches" id="sq">' + sw(SEG, D.q, 'q') + '</div><label class="field" style="font-weight:500">Otro color<input type="color" id="cq" value="' + esc(D.q) + '" style="padding:4px;height:46px"></label></section>' +
@@ -620,7 +633,8 @@
         '<div class="grid4"><span class="slot" style="display:flex;align-items:center;justify-content:center">10:00</span><span class="slot" aria-pressed="true" style="display:flex;align-items:center;justify-content:center">10:30</span><span class="slot" style="display:flex;align-items:center;justify-content:center">11:00</span><span class="slot" style="display:flex;align-items:center;justify-content:center">11:30</span></div>' +
         '<span class="btn cta">Confirmar reserva</span></div></div></section>' +
       '<p class="note err" id="de" hidden></p><button type="button" class="btn primary" data-act="ok" id="go">Guardar diseño</button><a class="btn ghost sm" href="' + esc(K.link(s.slug)) + '" target="_blank" rel="noopener">Ver mi página</a></div>' + nav('negocio'), {
-      est: function (t) { D.e = t.getAttribute('data-e'); $$('.estilo').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); }); paint(); },
+      est: function (t) { D.e = t.getAttribute('data-e'); paint(); },
+      mod: function (t) { var m = MODELOS[+t.getAttribute('data-i')]; D.e = m[1]; D.p = m[2]; D.q = m[3]; $('#cp').value = D.p; $('#cq').value = D.q; paint(); },
       col: function (t) { D[t.getAttribute('data-k')] = t.getAttribute('data-c'); $('#c' + t.getAttribute('data-k')).value = D[t.getAttribute('data-k')]; paint(); },
       ok: async function (t) {
         t.disabled = true; t.textContent = 'Guardando…';
@@ -630,11 +644,14 @@
         toast('Diseño guardado. Ya se ve en tu página.'); P.me = null;
       }
     });
+    $$('[data-modelo]').forEach(function (m) { var x = MODELOS[+m.getAttribute('data-modelo')]; K.themeVars(m, x[2], x[3]); });
     ['p', 'q'].forEach(function (k) { $('#c' + k).oninput = function () { D[k] = this.value; paint(); }; });
     function paint() {
       var pv = $('#pv'); if (!pv) return;
       pv.setAttribute('data-estilo', D.e); K.themeVars(pv, D.p, D.q);
       $$('[data-mini]').forEach(function (m) { K.themeVars(m, D.p, D.q); });
+      $$('[data-act=est]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-e') === D.e)); });
+      $$('[data-act=mod]').forEach(function (x) { var m = MODELOS[+x.getAttribute('data-i')]; x.setAttribute('aria-pressed', String(D.e === m[1] && D.p.toLowerCase() === m[2].toLowerCase() && D.q.toLowerCase() === m[3].toLowerCase())); });
       $$('#sp .sw-c, #sq .sw-c').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-c').toLowerCase() === D[b.getAttribute('data-k')].toLowerCase())); });
     }
     paint();
