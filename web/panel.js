@@ -444,7 +444,8 @@
       '<label class="row-between"><span><b style="font-size:15px;display:block">Confirmar las reservas solas</b><span class="small">Si lo apagás, cada reserva te queda "pendiente" hasta que la confirmes.</span></span><span class="switch"><input type="checkbox" id="dauto"' + (s.auto_confirm ? ' checked' : '') + '><span></span></span></label>' +
       '<label class="row-between"><span><b style="font-size:15px;display:block">Lista de espera automática</b><span class="small">Si alguien cancela, se ofrece el horario a quien quería venir antes.</span></span><span class="switch"><input type="checkbox" id="dlis"' + (s.offers_mode !== 'off' ? ' checked' : '') + '><span></span></span></label>' +
       '<p class="note err" id="der" hidden></p><button type="submit" class="btn primary sm">Guardar datos</button></form></section>' +
-      '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button><p class="small center">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p></div>' + nav('negocio');
+      '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button><p class="small center">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p>' +
+      '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button></div>' + nav('negocio');
     var proBy = function (id) { return eq.profesionales.filter(function (p) { return p.id === id; })[0]; };
     var svcBy = function (id) { return eq.servicios.filter(function (x) { return x.id === id; })[0]; };
     if (H !== location.hash) return; K.render(html, {
@@ -468,7 +469,8 @@
       addpro: function () { sheetAddPro(eq); },
       addsvc: function () { sheetSvc(eq, null); },
       editsvc: function (t) { sheetSvc(eq, svcBy(t.getAttribute('data-s'))); },
-      salir: async function () { await sb.auth.signOut(); P.me = null; P.equipo = null; location.hash = '#/entrar'; }
+      salir: async function () { await sb.auth.signOut(); P.me = null; P.equipo = null; location.hash = '#/entrar'; },
+      borrar: function () { sheetBorrar(s); }
     });
     // QR
     (async function () { try { if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); var q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag(6, 2); } catch (e) { $('#qr').innerHTML = '<span class="small">No se pudo generar el QR. Probá recargar.</span>'; } })();
@@ -508,6 +510,22 @@
       if (r.error) return err(er, r.error);
       er.hidden = true; toast('Datos guardados.'); viewNegocio();
     };
+  }
+  function sheetBorrar(s) {
+    K.sheet('<h2 class="h2">Eliminar tu cuenta</h2><p class="sub">Se borran para siempre tu negocio <b>' + esc(s.business_name) + '</b>, sus turnos, clientes, caja, equipo, servicios y fotos, y tu usuario. No se puede deshacer.</p>' +
+      '<label class="field">Para confirmar, escribí ELIMINAR<input type="text" id="cf" autocapitalize="characters" autocomplete="off"></label><p class="note err" id="ce" hidden></p>' +
+      '<button type="button" class="btn danger" data-act="ok">Eliminar definitivamente</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+      ok: async function (b, close, bg) {
+        if (bg.querySelector('#cf').value.trim().toUpperCase() !== 'ELIMINAR') return err(bg.querySelector('#ce'), 'Escribí ELIMINAR para confirmar.');
+        b.disabled = true; b.textContent = 'Eliminando…';
+        try {
+          var st = sb.storage.from(C.BUCKET || 'negocios'), l = await st.list(s.id);
+          if (l.data && l.data.length) await st.remove(l.data.map(function (f) { return s.id + '/' + f.name; }));
+        } catch (e) { /* las fotos se limpian igual desde Supabase */ }
+        try { await rpc('eliminar_mi_cuenta', { p_confirmacion: 'ELIMINAR' }); await sb.auth.signOut(); P.me = null; P.equipo = null; close(); toast('Tu cuenta y tu negocio fueron eliminados.'); location.hash = '#/'; }
+        catch (e) { b.disabled = false; b.textContent = 'Eliminar definitivamente'; err(bg.querySelector('#ce'), e); }
+      }
+    });
   }
   function sheetHoras(p) {
     var by = {}; p.horarios.forEach(function (h) { (by[h.dia] = by[h.dia] || []).push(h); });

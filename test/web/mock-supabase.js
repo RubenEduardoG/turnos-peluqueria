@@ -29,8 +29,8 @@
   // Turnos de hoy para el panel
   (function () {
     var d = today(), t0 = Date.now();
-    var add = function (hh, name, svc, pro, mins) { var s = DB.svcs.filter(function (x) { return x.id === svc; })[0], ini = mins != null ? new Date(t0 + mins * 60e3).toISOString() : at(d, hh); DB.agenda.push({ id: uid(), shop: 'shop-1', pro: pro, kind: 'appointment', status: 'confirmed', start: ini, end: new Date(new Date(ini).getTime() + s.duration * 60e3).toISOString(), svc: svc, svcName: s.name, price: s.price, cliente: name, tel: '5491100000' + (10 + DB.agenda.length), nota: null, token: null }); };
-    add(0, 'Lucas', 's-1', 'p-1', -40); add(0, 'Sofía', 's-2', 'p-2', 90); add(0, 'Juan', 's-3', 'p-1', 180);
+    var add = function (hh, name, svc, pro, mins) { var s = DB.svcs.filter(function (x) { return x.id === svc; })[0], ini = mins != null ? new Date(Math.round((t0 + mins * 60e3) / 1800e3) * 1800e3).toISOString() : at(d, hh); DB.agenda.push({ id: uid(), shop: 'shop-1', pro: pro, kind: 'appointment', status: 'confirmed', start: ini, end: new Date(new Date(ini).getTime() + s.duration * 60e3).toISOString(), svc: svc, svcName: s.name, price: s.price, cliente: name, tel: '5491100000' + (10 + DB.agenda.length), nota: null, token: null }); };
+    add(0, 'Lucas', 's-1', 'p-1', -45); add(0, 'Sofía', 's-2', 'p-2', 90); add(0, 'Juan', 's-3', 'p-1', 180);
   })();
   for (var i = 0; i < 25; i++) DB.payments.push({ amount: [9000, 13000, 6000][i % 3], method: ['efectivo', 'transferencia', 'mercado_pago'][i % 3], pro: i % 2 ? 'p-1' : 'p-2', svcName: ['Corte', 'Corte + barba', 'Barba'][i % 3], day: addDays(today(), -(i % 9)) });
 
@@ -149,6 +149,7 @@
     super_negocios: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.shops.map(function (s) { return { id: s.id, slug: s.slug, nombre: s.business_name, email_duenio: 'x@y.com', whatsapp: s.whatsapp_phone, estado: s.status, vence: s.paid_until, activa: active(s), profesionales: 1, servicios: 1, turnos_ultimos_30_dias: 3, registrada: new Date().toISOString() }; }); },
     super_activar: function (a) { var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; s.status = 'active'; s.paid_until = addDays(today(), 30); return { slug: s.slug, estado: 'active', vence: s.paid_until }; },
     super_suspender: function (a) { DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0].status = 'suspended'; return { estado: 'suspended' }; },
+    eliminar_mi_cuenta: function (a) { if (a.p_confirmacion !== 'ELIMINAR') throw 'FALTA_CONFIRMACION'; var u = me(), s = myShop(); if (s) { DB.shops = DB.shops.filter(function (x) { return x !== s; }); } DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); return { ok: true, negocio_eliminado: !!s }; },
     super_configurar: function (a) { DB.settings.app_url = a.p_app_url; return { ok: true }; }
   };
 
@@ -178,7 +179,7 @@
           return new Promise(function (r) { setTimeout(function () { try { if (!RPC[name]) return r(err('función simulada inexistente: ' + name)); r(ok(RPC[name](args || {}))); } catch (e) { r(err(String(e))); } }, 30); });
         },
         from: query,
-        storage: { from: function () { return { getPublicUrl: function (p) { return { data: { publicUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#F07035"/></svg>') + '#' + p } }; }, upload: function (p) { return Promise.resolve(ok({ path: p })); }, remove: function () { return Promise.resolve(ok([])); } }; } },
+        storage: { from: function () { return { list: function () { return Promise.resolve(ok([{ name: 'logo-1.webp' }])); }, getPublicUrl: function (p) { return { data: { publicUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#F07035"/></svg>') + '#' + p } }; }, upload: function (p) { return Promise.resolve(ok({ path: p })); }, remove: function () { return Promise.resolve(ok([])); } }; } },
         auth: {
           getSession: function () { return Promise.resolve(ok({ session: DB.session })); },
           onAuthStateChange: function (f) { listeners.push(f); return { data: { subscription: { unsubscribe: function () {} } } }; },

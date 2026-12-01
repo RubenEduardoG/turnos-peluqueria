@@ -22,6 +22,7 @@ sql/                         migraciones numeradas; se pegan EN ORDEN en el edit
   010_equipo_servicios.sql  qué servicios hace cada profesional, altas, pausas y fotos
   011_caja.sql               cobrar turnos y resumen de la plata que ingresó
   012_avisos_push.sql        cron que manda los push (se prueba en Supabase)
+  013_eliminar_cuenta.sql    eliminar cuenta y negocio (requisito de Google Play)
 test/
   correr_pruebas.sh          base limpia + shim + migraciones + pruebas + concurrencia
   supabase_shim.sql          simula auth.uid() y los roles de Supabase
@@ -57,7 +58,7 @@ Turnos, bloqueos, vacaciones y retenciones viven en `agenda`. Dos profesionales 
 ## Instalación en Supabase
 
 1. Extensiones: `btree_gist` y `pg_cron` (Integrations → Cron).
-2. Pegar `sql/001` … `sql/011` en orden en el editor SQL.
+2. Pegar `sql/001` … `sql/011` y `013` en orden (012 después de la función de avisos) en el editor SQL.
 3. Auth con email y contraseña. El correo que trae Supabase sólo sirve para pruebas: desactivar "Confirm email" (cada negocio igual queda pendiente hasta que la actives) o configurar un SMTP propio, que además hace falta para "olvidé mi contraseña".
 4. Tu usuario: `insert into platform_admins (user_id) values ('<tu id>');`
 5. Dirección de la app: `update platform_settings set app_url = 'https://tu-dominio';`

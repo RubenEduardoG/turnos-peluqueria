@@ -180,6 +180,15 @@ const server = http.createServer((req, res) => {
   check(await page.isVisible('text=Primeros pasos'), 'le muestra los primeros pasos');
   await shot('12-registro-ok');
 
+  console.log('--- Eliminar cuenta (requisito de Google Play)');
+  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-act=borrar]');
+  await page.click('[data-act=borrar]'); await page.click('.sheet [data-act=ok]');
+  check((await page.textContent('.sheet #ce')).includes('ELIMINAR'), 'pide escribir ELIMINAR');
+  await page.fill('.sheet #cf', 'eliminar'); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('text=fueron eliminados');
+  check(await page.evaluate(() => !window.__MOCKDB.shops.some((s) => s.slug === 'estudio-nandu-nails') && !window.__MOCKDB.users.some((u) => u.email === 'luna@ejemplo.com')), 'borra el negocio y la cuenta');
+  await page.goto(base + '/#/eliminar-cuenta'); await page.waitForSelector('text=Cómo eliminar tu cuenta');
+  check(await page.isVisible('text=Si sólo reservaste turnos'), 'página pública para eliminar cuenta');
+
   console.log('--- Tamaño computadora');
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(base + '/#/barberia-martin'); await page.waitForSelector('.svc');

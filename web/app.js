@@ -115,7 +115,7 @@
   var RUBROS = { barberia: 'Barbería', peluqueria: 'Peluquería', unas: 'Uñas', estetica: 'Estética', cejas_pestanas: 'Cejas y pestañas', masajes: 'Masajes', spa: 'Spa', depilacion: 'Depilación', maquillaje: 'Maquillaje', tatuajes: 'Tatuajes', salud: 'Salud', psicologia: 'Psicología', nutricion: 'Nutrición', kinesiologia: 'Kinesiología', entrenamiento: 'Entrenamiento', clases: 'Clases', mascotas: 'Mascotas', otro: 'Otro' };
   var ESTADOS = { pending: ['Pendiente', 'warn'], confirmed: ['Confirmado', 'ok'], completed: ['Realizado', 'ok'], no_show: ['No asistió', 'err'], cancelled_by_customer: ['Cancelado', 'off'], cancelled_by_admin: ['Cancelado por el negocio', 'off'] };
 
-  var ICON = function (sz) { return '<svg aria-hidden="true" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#4B2FE0"/><path d="M36 25v50" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M38 52L66 28" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M45 56L66 74" stroke="#FF7A59" stroke-width="10" stroke-linecap="round"/><circle cx="41" cy="54" r="6.5" fill="#FF7A59"/></svg>'; };
+  var ICON = function (sz) { return '<svg aria-hidden="true" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#1A1530"/><rect x="17" y="22" width="66" height="62" rx="12" fill="none" stroke="#fff" stroke-width="6"/><path d="M29 22h42a12 12 0 0 1 12 12v4H17v-4a12 12 0 0 1 12-12z" fill="#FF7A59"/><rect x="31" y="13" width="7" height="17" rx="3.5" fill="#fff"/><rect x="62" y="13" width="7" height="17" rx="3.5" fill="#fff"/><path d="M38 48v26M40 62l13-13" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M44 65l7 8 15-18" stroke="#FF7A59" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
   var BACK = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>';
   var EYE = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   var SEARCH = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E5878" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
@@ -496,6 +496,17 @@
     });
   }
 
+  function contacto() { return C.CONTACTO_EMAIL ? '<a href="mailto:' + esc(C.CONTACTO_EMAIL) + '">' + esc(C.CONTACTO_EMAIL) + '</a>' : 'el contacto que figura en la tienda'; }
+  function viewEliminarCuenta() {
+    setTheme(); document.title = 'Eliminar cuenta · K-len';
+    render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + BACK + '</a><span class="step">Eliminar cuenta</span></div><div class="pad bottom" style="font-size:15px;line-height:1.55">' +
+      '<h1 class="h1">Cómo eliminar tu cuenta de K-len</h1>' +
+      '<h2 class="h2">Si tenés un negocio</h2><ol style="margin:0;padding-left:20px"><li>Entrá al panel con tu email y contraseña.</li><li>Andá a <b>Negocio</b> y, al final, tocá <b>Eliminar mi cuenta y mi negocio</b>.</li><li>Escribí ELIMINAR para confirmar.</li></ol>' +
+      '<p>Se borran en el momento tu usuario, tu negocio, sus turnos, clientes, cobros, equipo, servicios y fotos. No guardamos copias, salvo los respaldos de seguridad, que se eliminan solos en un máximo de 30 días.</p>' +
+      '<a class="btn primary sm" href="#/entrar">Entrar al panel</a>' +
+      '<p>Si no podés entrar, escribinos a ' + contacto() + ' desde el email de tu cuenta y la eliminamos por vos.</p>' +
+      '<h2 class="h2">Si sólo reservaste turnos</h2><p>No tenés cuenta en K-len. Para borrar tu nombre y teléfono de un negocio, pedíselo a ese negocio o escribinos a ' + contacto() + '. En tu celular, podés borrar tus turnos guardados desde "Mis turnos".</p></div>');
+  }
   function viewPrivacidad() {
     setTheme();
     render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + BACK + '</a><span class="step">Aviso de privacidad</span></div><div class="pad bottom" style="font-size:15px;line-height:1.55">' +
@@ -503,14 +514,14 @@
       '<p>Cuando reservás un turno guardamos tu <b>nombre</b>, tu <b>teléfono</b> y, si lo escribís, un comentario. Los usamos sólo para gestionar tus turnos con ese negocio: confirmarlos, avisarte cambios y, si lo pedís, ofrecerte un horario que se libere.</p>' +
       '<p>Esos datos los ve <b>sólo el negocio</b> donde reservaste. Nunca se muestran en público ni se venden. El negocio es el responsable de la base de datos de sus clientes; K-len la guarda por cuenta del negocio.</p>' +
       '<p>No necesitás cuenta: en tu celular queda guardado un enlace privado para ver, cambiar o cancelar tus turnos. Si borrás los datos del navegador, el enlace se pierde pero el turno sigue vigente.</p>' +
-      '<p>Podés pedir acceso, corrección o eliminación de tus datos al negocio o escribiendo a K-len. La Agencia de Acceso a la Información Pública, órgano de control de la Ley 25.326, atiende denuncias y reclamos relacionados con datos personales.</p>' +
+      '<p>Podés pedir acceso, corrección o eliminación de tus datos al negocio o escribiendo a ' + contacto() + '. Los negocios pueden eliminar su cuenta desde el panel (<a href="#/eliminar-cuenta">cómo hacerlo</a>). La Agencia de Acceso a la Información Pública, órgano de control de la Ley 25.326, atiende denuncias y reclamos relacionados con datos personales.</p>' +
       '<p class="small">Última actualización: diciembre de 2026.</p></div>');
   }
 
   // ------------------------------------------------------------------
   // Router
   // ------------------------------------------------------------------
-  var RESERVED = ['mis-turnos', 'entrar', 'registro', 'nueva-clave', 'panel', 'plataforma', 'privacidad'];
+  var RESERVED = ['mis-turnos', 'entrar', 'registro', 'nueva-clave', 'panel', 'plataforma', 'privacidad', 'eliminar-cuenta'];
   function route() {
     var raw = location.hash.replace(/^#\/?/, '');
     if (/access_token=|error_description=|type=recovery/.test(raw)) return; // lo procesa Supabase
@@ -519,6 +530,7 @@
     if (!p.length) return viewInicio();
     if (p[0] === 'mis-turnos') return viewMisTurnos(p[1]);
     if (p[0] === 'privacidad') return viewPrivacidad();
+    if (p[0] === 'eliminar-cuenta') return viewEliminarCuenta();
     if (RESERVED.indexOf(p[0]) !== -1) { if (K.panelRoute) return K.panelRoute(p); return fail('No se pudo cargar el panel.'); }
     var slug = p[0].toLowerCase();
     if (p[1] === 'turno' && p[2]) return viewTurnoLink(slug, p[2]);

@@ -10,7 +10,7 @@ Orden recomendado. Cada paso dice dónde se hace. Nada de esto requiere programa
 1. Crear un **proyecto nuevo** para K-len (no uses el de Canchita). Región: São Paulo.
 2. **Database → Extensions**: habilitar `pg_cron` y `pg_net`.
 3. **SQL Editor**: pegar y ejecutar, en este orden:
-   `sql/001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011`.
+   `sql/001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `013`.
    (El `012` va después de publicar la función de avisos, paso 3.)
 4. **Authentication → Providers → Email**: activado, con **Confirm email** encendido
    y largo mínimo de contraseña **8**.
@@ -54,6 +54,7 @@ SUPABASE_URL: 'https://xxxx.supabase.co',
 SUPABASE_ANON_KEY: 'la clave anon public',
 APP_URL: 'https://k-len.com.ar',
 VAPID_PUBLIC_KEY: 'la clave pública VAPID',
+CONTACTO_EMAIL: 'tu email de contacto',
 ```
 
 ## 5. Publicar en Cloudflare Pages
@@ -84,30 +85,16 @@ Direcciones:
    `update public.platform_settings set app_url = 'https://k-len.com.ar';`
 4. Entrá a `https://k-len.com.ar/#/plataforma`: ahí aprobás, renovás y suspendés negocios.
 
-## 7. Play Store (app de Android con TWA)
+## 7. Play Store
 
-La app de Play Store "envuelve" la web: cualquier cambio que publiques en Cloudflare
-llega a la app sin subir una versión nueva.
+Todo lo de Play Store (textos de la ficha, formularios de Google, ícono, gráfico destacado,
+capturas y opciones de PWABuilder) está en **`play-store/FICHA_PLAY_STORE.md`** y en la
+carpeta `play-store/`. Resumen:
 
-1. Entrá a **https://www.pwabuilder.com**, poné `https://k-len.com.ar` y elegí
-   **Package for stores → Android**.
-2. Datos:
-   - Package ID: `ar.com.klen.app`
-   - App name: `K-len` · Launcher name: `K-len`
-   - Signing key: **Create new** (guardá el archivo y las contraseñas en un lugar seguro;
-     si lo perdés, no podés actualizar la app).
-3. Descargá el paquete: trae el `.aab` y un `assetlinks.json`.
-4. En **Play Console → Crear app**, subí el `.aab` a **Prueba cerrada**.
-5. En **Play Console → Configuración → Integridad de la app**, copiá la huella
-   **SHA-256 de la clave de firma de apps**. Pegala (junto con la del paquete de PWABuilder)
-   en `web/.well-known/assetlinks.json` y volvé a publicar en Cloudflare. Sin esto la app
-   muestra la barra del navegador arriba.
-6. Ficha de la tienda: ícono `web/icons/icon-512.png`, gráfico de 1024×500, capturas del
-   celular y la política de privacidad: `https://k-len.com.ar/#/privacidad`.
-7. **Seguridad de los datos**: declarar que se recopilan nombre, teléfono y email (cuentas de
-   negocio), para la funcionalidad de la app, cifrados en tránsito, y que se pueden borrar a pedido.
-8. Las cuentas personales nuevas de Play Console necesitan **12 testers durante 14 días** en
-   prueba cerrada antes de pasar a producción (como hiciste con Canchita).
+1. Con la web ya publicada en `https://k-len.com.ar`, generá el `.aab` en pwabuilder.com.
+2. Subilo a **Prueba cerrada** y completá la ficha y "Contenido de la app".
+3. Pegá la huella SHA-256 en `web/.well-known/assetlinks.json` y volvé a publicar la web.
+4. 12 testers durante 14 días y después producción.
 
 ## 8. Antes de abrir al público
 
@@ -115,4 +102,6 @@ llega a la app sin subir una versión nueva.
 - [ ] Probar en un celular real: reservar, cancelar, recibir la notificación de reserva
 - [ ] Probar en iPhone: agregar a inicio y activar avisos
 - [ ] Precios del plan en `web/negocios/index.html` (hoy dicen `$ [precio]`)
+- [ ] `CONTACTO_EMAIL` en `web/config.js`
+- [ ] Cuenta de revisor para Google con un negocio de prueba aprobado
 - [ ] Respaldo semanal y "mantener activo" de GitHub Actions apuntando al proyecto nuevo

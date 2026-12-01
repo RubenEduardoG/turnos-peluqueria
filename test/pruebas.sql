@@ -380,5 +380,23 @@ select t_err('select admin_resumen_caja(current_date, current_date)', 'NO_AUTORI
 :ADMINB
 select t_ok((admin_resumen_caja(t_d(-1), t_d(0)) ->> 'total')::numeric = 0, 'otro negocio no ve esta plata');
 
+\echo '--- 17. Eliminar mi cuenta'
+:ROOT
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000e005', 'borrar@ejemplo.com');
+\set BORRAR 'reset role; set request.jwt.claims to ''{"sub":"00000000-0000-0000-0000-00000000e005"}''; set role authenticated;'
+:BORRAR
+select registrar_negocio('para-borrar', 'Para Borrar', '5491100000077', 'Yo', 'otro') ->> 'id' as borrar_id \gset
+select (admin_crear_servicio('Algo', 30, 100, array[(select id from professionals where shop_id = :'borrar_id')]::uuid[]) ->> 'id') as bsvc \gset
+select admin_crear_turno((select id from professionals where shop_id = :'borrar_id'), :'bsvc', date_trunc('minute', now()) - interval '3 hours', 'Cliente', '5491100000078', null, true) is not null as x \gset
+select t_err('select eliminar_mi_cuenta(''si'')', 'FALTA_CONFIRMACION', 'pide escribir ELIMINAR para confirmar');
+select t_ok((eliminar_mi_cuenta('ELIMINAR') ->> 'negocio_eliminado')::boolean, 'el dueño elimina su cuenta y su negocio');
+:ROOT
+select t_ok(not exists (select 1 from shops where id = :'borrar_id') and not exists (select 1 from agenda where shop_id = :'borrar_id')
+            and not exists (select 1 from customers where shop_id = :'borrar_id'), 'no quedan turnos ni clientes de ese negocio');
+select t_ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000e005'), 'y el usuario se borró');
+select t_ok(exists (select 1 from shops where slug = 'negocio-a'), 'los otros negocios siguen intactos');
+:ANON
+select t_err('select eliminar_mi_cuenta(''ELIMINAR'')', 'permission denied', 'sin sesión no se puede');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
