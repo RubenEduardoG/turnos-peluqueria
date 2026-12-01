@@ -101,12 +101,13 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 .hero{background:var(--brand);color:#fff;padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px;border-radius:0 0 28px 28px}
 .solo .bizhead .back{display:none}.solo .bizhead{padding-top:24px}
 .solo-only{display:none}.solo .solo-only{display:block}.solo .no-solo{display:none}
+.embed .top,.embed .disclaimer{display:none}.embed .wrap{padding:0}.embed .phone{border-radius:0;box-shadow:none;min-height:100vh;width:100%}
 .disclaimer{max-width:390px;margin:12px auto 0;font-size:12px;color:var(--muted);text-align:center;padding:0 12px}
 </style>
 </head>
 <body>
 <div class="top">
-  <span class="logo">K<i>-</i>len <span style="font-family:Inter;font-weight:500;font-size:13px;color:#CFC8EA;letter-spacing:0">· demo</span></span>
+  <a class="logo" href="../" style="color:#fff;text-decoration:none">K<i>-</i>len <span style="font-family:Inter;font-weight:500;font-size:13px;color:#CFC8EA;letter-spacing:0">· demo</span></a>
   <div class="seg" role="group" aria-label="Elegir vista">
     <button type="button" data-app="cliente" aria-pressed="true">Cliente</button>
     <button type="button" data-app="admin" aria-pressed="false">Panel del negocio</button>
@@ -516,6 +517,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   // Enlace propio de cada negocio: #/slug abre solo ese negocio
   function route() {
     var slug = location.hash.replace(/^#\/?/, '');
+    if (slug === 'registro') { state.solo = false; $('#phone').classList.remove('solo'); applyTheme(); go('registro'); return; }
     var i = BIZ.findIndex(function (b) { return b.slug === slug; });
     state.solo = i >= 0;
     $('#phone').classList.toggle('solo', state.solo);
@@ -523,6 +525,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     if (state.solo) { state.biz = i; state.pro = 0; state.svc = 0; applyTheme(); document.title = BIZ[i].name + ' · Reservá tu turno'; go('main'); }
     else { document.title = 'K-len · Demo de turnos online para cualquier negocio'; applyTheme(); go('inicio'); }
   }
+  try { if (window.self !== window.top) document.body.classList.add('embed'); } catch (e) { document.body.classList.add('embed'); }
   window.addEventListener('hashchange', route);
   $('#exitSolo').onclick = function (e) { e.preventDefault(); history.pushState(null, '', location.pathname); route(); };
   route();
