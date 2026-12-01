@@ -210,8 +210,8 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   <div class="pad">
     <h1 class="h1">Tus datos</h1>
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-size:17px" class="js-svc"></b><p class="sub js-when"></p><p class="small js-bizname"></p></div><b style="font-size:17px">$ [precio]</b></div>
-    <label class="field">Nombre<input type="text" value="Sofía" autocomplete="name"></label>
-    <label class="field">Teléfono con WhatsApp<input type="tel" value="11 2345 6789" autocomplete="tel"></label>
+    <label class="field">Nombre<input type="text" id="cliName" value="Sofía" autocomplete="name"></label>
+    <label class="field">Teléfono con WhatsApp<input type="tel" id="cliTel" value="11 2345 6789" autocomplete="tel"></label>
     <label class="field">Comentario (opcional)<input type="text" id="noteInput" placeholder=""></label>
     <label class="check"><input type="checkbox" checked><span>Acepto que se guarden mi nombre y teléfono para gestionar mis turnos. <a href="#privacidad">Aviso de privacidad</a></span></label>
   </div>
@@ -222,6 +222,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 <section class="screen" data-screen="misturnos" aria-label="Mis turnos">
   <div class="pad" style="padding-top:28px">
     <div class="ok" role="status" id="bookedOk" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>¡Listo! Tu turno quedó reservado.</div>
+    <div id="ownerBox" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="card" style="display:flex;gap:12px;border-radius:18px;background:var(--ink);color:#fff;border-color:var(--ink)"><div aria-hidden="true" class="ini js-ini" style="width:36px;height:36px;border-radius:10px;font-size:13px"></div><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#CFC8EA">Así le llega al dueño · ahora</span><b style="font-size:15px">Nueva reserva</b><span style="font-size:14px;color:#E8E3FF" id="ownerPush"></span></div></div>
+      <a class="btn outline sm" id="cliWa" target="_blank" rel="noopener" href="#">Avisar también al negocio por WhatsApp</a>
+    </div>
     <h1 class="h1">Mis turnos</h1>
     <article class="card" style="border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><p class="small"><b class="js-bizname" style="color:var(--ink)"></b> · <span class="js-day"></span></p><span class="display big js-time"></span><p style="margin:0;font-size:15px"><span class="js-svc"></span> · <span class="js-pro"></span></p></div><span class="badge ok2">Confirmado</span></div>
@@ -292,7 +296,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     </section>
     <section class="card" aria-label="Últimos avisos" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <span class="label" style="font-size:13px">Últimos avisos</span>
-      <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)"><div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)"><div class="feed"><span class="dot" style="background:var(--accent)"></span><span id="feedNew"><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
         <a class="btn primary sm" id="confDiego" target="_blank" rel="noopener" href="#" style="min-height:44px;font-size:14px">Confirmar por WhatsApp</a></div>
       <div class="feed"><span class="dot" style="background:#C2410C"></span><span><b>Turno cancelado</b> · Martina canceló hoy 11:00</span></div>
       <div class="feed"><span class="dot" style="background:#1D4ED8"></span><span><b>Turno cambiado</b> · Ana pasó a lun 23/11 16:00</span></div>
@@ -421,7 +425,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]');
     if (t) {
-      if (t.dataset.booked) $('#bookedOk').hidden = false;
+      if (t.dataset.booked) { $('#bookedOk').hidden = false; book(); }
       go(t.dataset.go);
       return;
     }
@@ -583,7 +587,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     fillSel($('#nvPro'), b.staff, true); $('#nvProBox').hidden = b.staff.length < 2;
     fillSel($('#nvDay'), NV_DAYS, true);
     fillSel($('#nvHour'), NV_FREE[+$('#nvDay').value || 0], true);
-    $('#confDiego').href = waLink('', confText('Diego', 'domingo 22/11', '10:00', svcText(0)));
+    if (!state.booking) $('#confDiego').href = waLink('', confText('Diego', 'domingo 22/11', '10:00', svcText(0)));
   }
   $('#nvDay').addEventListener('change', function () { fillSel($('#nvHour'), NV_FREE[+this.value], false); });
   if ('contacts' in navigator && 'ContactsManager' in window) {
@@ -616,6 +620,21 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-go="nuevo"]')) { $('#nvForm').hidden = false; $('#nvFoot').hidden = false; $('#nvDone').hidden = true; $('#nvName').value = ''; $('#nvTel').value = ''; }
   }, true);
+
+  function book() {
+    var name = ($('#cliName').value || 'Cliente').trim(), note = $('#noteInput').value.trim(), tel = $('#cliTel').value.trim();
+    var dia = longDays[state.day].toLowerCase(), svc = svcText(state.svc), pro = proName();
+    state.booking = { name: name, tel: tel, note: note, dia: dia, hora: state.slot, svc: svc, pro: pro };
+    var push = name + ' · ' + svc + ' con ' + pro + ' · ' + dia + ' ' + state.slot + (note ? ' · Nota: ' + note : '');
+    $('#ownerPush').textContent = push; $('#ownerBox').hidden = false;
+    var wa = 'Hola ' + biz().name + '! Reservé un turno por K-len:\n• Nombre: ' + name + '\n• Servicio: ' + svc + '\n• Con: ' + pro + '\n• Día: ' + dia + '\n• Hora: ' + state.slot + (note ? '\n• Nota: ' + note : '');
+    $('#cliWa').href = 'https://wa.me/?text=' + encodeURIComponent(wa);
+    var f = $('#feedNew'); f.textContent = '';
+    var bb = document.createElement('b'); bb.textContent = 'Nueva reserva'; f.appendChild(bb);
+    f.appendChild(document.createTextNode(' · ' + name + ' · ' + svc + ' con ' + pro + ' · ' + dia + ' ' + state.slot + ' · ' + tel + (note ? ' · Nota: ' + note : '')));
+    $('#confDiego').href = waLink(tel, confText(name, dia, state.slot, svc));
+    $('#confDiego').textContent = 'Confirmar a ' + name + ' por WhatsApp'; $('#confDiego').className = 'btn primary sm';
+  }
 
   function render() {
     renderNuevo();

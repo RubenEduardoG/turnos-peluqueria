@@ -334,7 +334,8 @@ begin
   if tg_op = 'INSERT' then
     v_title := 'Nueva reserva';
     v_body  := format('%s · %s con %s · %s %s', v_name, new.service_name, v_professional,
-                      public._fmt_dia(lower(new.period), v_tz), public._fmt_hora(lower(new.period), v_tz));
+                      public._fmt_dia(lower(new.period), v_tz), public._fmt_hora(lower(new.period), v_tz))
+               || coalesce(' · Nota: ' || nullif(btrim(new.customer_note), ''), '');
   elsif new.status = 'cancelled_by_customer' and old.status <> new.status then
     v_title := 'Turno cancelado';
     v_body  := format('%s canceló su turno con %s del %s a las %s', v_name, v_professional,
