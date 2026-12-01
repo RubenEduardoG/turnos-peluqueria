@@ -292,11 +292,12 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
     </section>
     <section class="card" aria-label="Últimos avisos" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <span class="label" style="font-size:13px">Últimos avisos</span>
-      <div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)"><div class="feed"><span class="dot" style="background:var(--accent)"></span><span><b>Nueva reserva</b> · Diego · <span class="js-s0"></span> · dom 22/11 10:00</span></div>
+        <a class="btn primary sm" id="confDiego" target="_blank" rel="noopener" href="#" style="min-height:44px;font-size:14px">Confirmar por WhatsApp</a></div>
       <div class="feed"><span class="dot" style="background:#C2410C"></span><span><b>Turno cancelado</b> · Martina canceló hoy 11:00</span></div>
       <div class="feed"><span class="dot" style="background:#1D4ED8"></span><span><b>Turno cambiado</b> · Ana pasó a lun 23/11 16:00</span></div>
     </section>
-    <ol class="list">
+    <ol class="list" id="agendaList">
       <li class="row" style="flex-direction:column;align-items:stretch;gap:10px"><div style="display:flex;gap:14px;align-items:center"><span class="hh">10:00</span><span class="who"><b>Lucas</b><span class="js-s0"></span></span></div><div class="grid2"><button type="button" class="mini" data-mark="done">Realizado</button><button type="button" class="mini" data-mark="noshow">No vino</button></div></li>
       <li class="row free"><span class="hh">11:00</span><span class="who"><b style="font-size:15px">Libre · ofrecido a Sofía</b><span>Espera respuesta, vence 10:15. Automático.</span></span></li>
       <li class="row"><span class="hh">12:00</span><span class="who"><b>Sofía</b><span class="js-s0"></span></span></li>
@@ -304,9 +305,33 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
       <li class="row"><span class="hh">14:00</span><span class="who"><b>Juan</b><span class="js-s1"></span></span></li>
       <li class="row"><span class="hh">15:00</span><span class="who"><b>Nicolás</b><span class="js-s2"></span></span></li>
     </ol>
-    <button type="button" class="btn ghost sm" style="border-color:var(--ink);margin-bottom:12px">+ Agregar turno a mano</button>
+    <button type="button" class="btn ghost sm" data-go="nuevo" style="border-color:var(--ink);margin-bottom:12px">+ Agregar turno a mano</button>
   </div>
   <nav class="nav" aria-label="Secciones del panel"><button type="button" aria-current="page" data-go="agenda">Agenda</button><button type="button">Clientes</button><button type="button">Servicios</button><button type="button">Números</button></nav>
+</section>
+
+<!-- 7b · Turno a mano -->
+<section class="screen" data-screen="nuevo" aria-label="Agregar turno a mano">
+  <div class="head"><button type="button" class="back" data-go="agenda" aria-label="Volver a la agenda"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 style="margin:0;font-size:24px;font-weight:600">Turno a mano</h1></div>
+  <div class="pad" id="nvForm">
+    <p class="sub" style="font-size:14px">¿Te pidieron un turno por WhatsApp, por teléfono o en persona? Cargalo acá así nadie más reserva ese horario.</p>
+    <label class="field">Nombre del cliente<input type="text" id="nvName" placeholder="Ej.: Juan" autocomplete="off"></label>
+    <label class="field">Teléfono con WhatsApp<input type="tel" id="nvTel" placeholder="Ej.: 11 2345 6789" autocomplete="off"></label>
+    <button type="button" class="btn ghost sm" id="nvContacts" hidden>Elegir de mis contactos</button>
+    <label class="field">Servicio<select id="nvSvc"></select></label>
+    <label class="field" id="nvProBox">Profesional<select id="nvPro"></select></label>
+    <div class="grid2"><label class="field">Día<select id="nvDay"></select></label><label class="field">Hora<select id="nvHour"></select></label></div>
+    <p class="small">Solo te mostramos horarios libres.</p>
+    <p class="note" id="nvErr" role="alert" style="background:var(--warn-bg);color:var(--warn-ink)" hidden></p>
+  </div>
+  <div class="pad" id="nvDone" hidden style="padding-top:8px">
+    <div class="ok" role="status"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>Turno agendado. Ese horario ya no aparece libre.</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><span class="small" style="font-weight:600">Mensaje de confirmación</span><p class="msg" id="nvMsg"></p></div>
+    <a class="btn primary" id="nvWa" target="_blank" rel="noopener" href="#">Enviar confirmación por WhatsApp</a>
+    <p class="small">Se abre tu WhatsApp con el mensaje listo. Solo tocás Enviar. El cliente recibe su enlace para cambiar o cancelar el turno.</p>
+    <button type="button" class="btn ghost sm" data-go="agenda">Volver a la agenda</button>
+  </div>
+  <div class="foot" id="nvFoot"><button type="button" class="btn primary" id="nvSave">Agendar turno</button></div>
 </section>
 
 <!-- 8 · Bloquear y avisar -->
@@ -540,7 +565,60 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   $('#sendJuan').onclick = function () { state.juan = true; render(); };
   $('#sendNico').onclick = function () { this.textContent = 'También enviado por WhatsApp'; };
 
+  // Turno a mano y confirmaciones por WhatsApp
+  function waLink(tel, text) {
+    var d = String(tel || '').replace(/\D/g, '');
+    if (d && d.indexOf('54') !== 0) d = '549' + d.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1');
+    return 'https://wa.me/' + d + '?text=' + encodeURIComponent(text);
+  }
+  function confText(name, dia, hora, svc) {
+    return 'Hola ' + name + ', te confirmo tu turno del ' + dia + ' a las ' + hora + ' en ' + biz().name + ' (' + svc + ').\nPara cambiarlo o cancelarlo: [enlace personal]\n¡Te esperamos!';
+  }
+  var NV_DAYS = ['Hoy · sáb 21/11', 'Mañana · dom 22/11', 'Lunes 23/11', 'Martes 24/11', 'Miércoles 25/11'];
+  var NV_FREE = { 0: ['16:00', '17:00', '18:00', '19:00'], 1: ['09:00', '11:00', '15:00', '17:30'], 2: ['10:00', '12:00', '16:00'], 3: ['09:30', '14:00', '18:30'], 4: ['10:30', '15:30'] };
+  function fillSel(sel, items, keep) { var v = sel.value; sel.textContent = ''; items.forEach(function (x, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = x; sel.appendChild(o); }); if (keep && v && +v < items.length) sel.value = v; }
+  function renderNuevo() {
+    var b = biz();
+    fillSel($('#nvSvc'), b.svcs.map(function (x) { return x[0] + ' · ' + x[1]; }), true);
+    fillSel($('#nvPro'), b.staff, true); $('#nvProBox').hidden = b.staff.length < 2;
+    fillSel($('#nvDay'), NV_DAYS, true);
+    fillSel($('#nvHour'), NV_FREE[+$('#nvDay').value || 0], true);
+    $('#confDiego').href = waLink('', confText('Diego', 'domingo 22/11', '10:00', svcText(0)));
+  }
+  $('#nvDay').addEventListener('change', function () { fillSel($('#nvHour'), NV_FREE[+this.value], false); });
+  if ('contacts' in navigator && 'ContactsManager' in window) {
+    $('#nvContacts').hidden = false;
+    $('#nvContacts').onclick = function () {
+      navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (r) {
+        if (!r || !r[0]) return; if (r[0].name && r[0].name[0]) $('#nvName').value = r[0].name[0]; if (r[0].tel && r[0].tel[0]) $('#nvTel').value = r[0].tel[0];
+      }).catch(function () {});
+    };
+  }
+  $('#confDiego').addEventListener('click', function () { var a = this; setTimeout(function () { a.textContent = 'Confirmación enviada'; a.className = 'btn ghost sm'; a.style.minHeight = '44px'; }, 300); });
+  $('#nvSave').onclick = function () {
+    var name = $('#nvName').value.trim(), tel = $('#nvTel').value.trim(), err = $('#nvErr');
+    if (name.length < 2) { err.textContent = 'Escribí el nombre del cliente.'; err.hidden = false; return; }
+    if (tel.replace(/\D/g, '').length < 8) { err.textContent = 'Escribí un teléfono válido para poder mandarle la confirmación.'; err.hidden = false; return; }
+    err.hidden = true;
+    var di = +$('#nvDay').value, hi = +$('#nvHour').value, hora = NV_FREE[di][hi], svc = svcText(+$('#nvSvc').value);
+    var dia = NV_DAYS[di].replace(/^(Hoy|Mañana) · /, '').replace('sáb', 'sábado').replace('dom', 'domingo').toLowerCase();
+    NV_FREE[di] = NV_FREE[di].filter(function (_, i) { return i !== hi; });
+    var text = confText(name, dia, hora, svc);
+    $('#nvMsg').textContent = text; $('#nvWa').href = waLink(tel, text);
+    if (di === 0) {
+      var li = document.createElement('li'); li.className = 'row'; li.style.borderColor = 'var(--accent)';
+      li.innerHTML = '<span class="hh">' + hora + '</span><span class="who"><b></b><span></span></span><span class="badge ok2">Nuevo</span>';
+      li.querySelector('b').textContent = name; li.querySelector('.who span').textContent = svc + ' · cargado a mano';
+      $('#agendaList').appendChild(li);
+    }
+    $('#nvForm').hidden = true; $('#nvFoot').hidden = true; $('#nvDone').hidden = false;
+  };
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-go="nuevo"]')) { $('#nvForm').hidden = false; $('#nvFoot').hidden = false; $('#nvDone').hidden = true; $('#nvName').value = ''; $('#nvTel').value = ''; }
+  }, true);
+
   function render() {
+    renderNuevo();
     renderInicio(); renderBiz(); renderSlots(); renderCancel();
     $('#admLink').textContent = 'k-len.com.ar/' + biz().slug;
     $('#admOpen').href = '#/' + biz().slug;
