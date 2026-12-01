@@ -102,6 +102,21 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
 .solo .bizhead .back{display:none}.solo .bizhead{padding-top:24px}
 .solo-only{display:none}.solo .solo-only{display:block}.solo .no-solo{display:none}
 .embed .top,.embed .disclaimer{display:none}.embed .wrap{padding:0}.embed .phone{border-radius:0;box-shadow:none;min-height:100vh;width:100%}
+.side{display:none}
+@media (min-width:1000px){
+  .wrap{gap:56px;align-items:flex-start;padding-top:40px}
+  .side{display:flex;flex-direction:column;gap:18px;width:360px;position:sticky;top:104px}
+  .side-eyebrow{margin:0;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+  .side-h{margin:0;font-size:38px;line-height:1.05}
+  .side-p{margin:0;font-size:16px;color:var(--muted)}
+  .side-box{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:4px}
+  .side-box b{font-size:14px;margin-bottom:6px}
+  .side-box a,.side-box button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border-radius:12px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:500;text-decoration:none;text-align:left}
+  .side-box a:hover,.side-box button:hover{background:var(--bg)}
+  .sw{width:14px;height:14px;border-radius:5px;flex:none}
+  .side-back{font-weight:600;text-decoration:none}
+  .disclaimer{max-width:806px !important}
+}
 .disclaimer{max-width:390px;margin:12px auto 0;font-size:12px;color:var(--muted);text-align:center;padding:0 12px}
 </style>
 </head>
@@ -114,7 +129,24 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line2);border-radius:
   </div>
 </div>
 
-<div class="wrap"><div class="phone" id="phone">
+<div class="wrap"><aside class="side" aria-label="Guía de la demo">
+  <p class="side-eyebrow">Demo interactiva</p>
+  <h1 class="side-h">Así funciona K-len</h1>
+  <p class="side-p">Tocá todo: es una demo real. A la derecha ves la app tal como la usan los clientes en el celular.</p>
+  <div class="side-box"><b>Entrá como cliente de…</b>
+    <a href="#/barberia-martin"><span class="sw" style="background:#1D3FA8"></span>Barbería Martín</a>
+    <a href="#/sol-masajes"><span class="sw" style="background:#0E7C6E"></span>Sol Masajes</a>
+    <a href="#/mili-nails"><span class="sw" style="background:#B0175A"></span>Mili Nails</a>
+    <a href="#/vida-sana"><span class="sw" style="background:#4B2FE0"></span>Consultorio Vida Sana</a>
+    <a href="#"><span class="sw" style="background:#FF7A59"></span>Portada con todos los negocios</a>
+  </div>
+  <div class="side-box"><b>Probá también</b>
+    <button type="button" data-app="admin">El panel del negocio y "Bloquear y avisar"</button>
+    <button type="button" data-go="oferta">La oferta de un turno que se liberó</button>
+    <a href="#registro">El registro de un negocio nuevo</a>
+  </div>
+  <a class="side-back" href="../">← Volver al sitio de K-len</a>
+</aside><div class="phone" id="phone">
 
 <!-- 0 · Inicio de la plataforma -->
 <section class="screen on" data-screen="inicio" aria-label="Inicio de K-len">
