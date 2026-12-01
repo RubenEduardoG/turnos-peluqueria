@@ -319,6 +319,16 @@ select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])',
 :ADMINB
 select t_err(format('select admin_profesional_servicios(%L, array[%L]::uuid[])', :F1, :S30), 'PROFESIONAL_INVALIDO', 'otro dueño no toca el equipo de A');
 
+:ADMIN
+select admin_guardar_horarios(:'nuevo_pro', '[{"dia":1,"desde":"09:00","hasta":"13:00"},{"dia":1,"desde":"14:00","hasta":"18:00"}]') ->> 'franjas' as fr \gset
+select t_ok(:'fr'::int = 2 and (select jsonb_array_length(e -> 'horarios') from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') e
+             where e ->> 'id' = :'nuevo_pro') = 2, 'se guardan los horarios de atención');
+select t_err(format('select admin_guardar_horarios(%L, ''[{"dia":1,"desde":"10:00","hasta":"12:00"},{"dia":1,"desde":"11:00","hasta":"15:00"}]'')', :'nuevo_pro'),
+             'HORARIOS_SUPERPUESTOS', 'no acepta franjas que se pisan');
+select t_err(format('select admin_guardar_horarios(%L, ''[{"dia":9,"desde":"10:00","hasta":"12:00"}]'')', :'nuevo_pro'), 'HORARIOS_INVALIDOS', 'ni días inexistentes');
+select t_err(format('select admin_guardar_horarios(%L, ''[{"dia":1,"desde":"18:00","hasta":"12:00"}]'')', :'nuevo_pro'), 'HORARIOS_INVALIDOS', 'ni horarios al revés');
+select t_ok((select count(*) from working_hours where professional_id = :'nuevo_pro') = 2, 'si falla, quedan los horarios anteriores');
+
 \echo '--- 15. Foto y portada del negocio'
 :ADMIN
 select admin_fotos(my_shop_id() || '/logo.webp', my_shop_id() || '/portada.webp') is not null as x \gset

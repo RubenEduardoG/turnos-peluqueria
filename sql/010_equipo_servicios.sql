@@ -113,6 +113,41 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Horarios de atención de un profesional (reemplaza los anteriores).
+-- p_horarios: [{"dia":1,"desde":"09:00","hasta":"13:00"}, ...]  (0 = domingo)
+create function public.admin_guardar_horarios(p_professional_id uuid, p_horarios jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare
+  s public.shops := public._require_owner();
+  x jsonb;
+  n int := 0;
+begin
+  if not exists (select 1 from professionals where id = p_professional_id and shop_id = s.id) then
+    raise exception 'PROFESIONAL_INVALIDO' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(coalesce(p_horarios, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_horarios, '[]'::jsonb)) > 42 then
+    raise exception 'HORARIOS_INVALIDOS' using errcode = 'P0001';
+  end if;
+  delete from working_hours where professional_id = p_professional_id;
+  for x in select * from jsonb_array_elements(coalesce(p_horarios, '[]'::jsonb)) loop
+    begin
+      if (x ->> 'dia')::int not between 0 and 6 or (x ->> 'desde')::time >= (x ->> 'hasta')::time then
+        raise exception 'HORARIOS_INVALIDOS' using errcode = 'P0001';
+      end if;
+    exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow or null_value_not_allowed then
+      raise exception 'HORARIOS_INVALIDOS' using errcode = 'P0001';
+    end;
+    if exists (select 1 from working_hours w where w.professional_id = p_professional_id and w.weekday = (x ->> 'dia')::int
+                 and w.start_time < (x ->> 'hasta')::time and (x ->> 'desde')::time < w.end_time) then
+      raise exception 'HORARIOS_SUPERPUESTOS' using errcode = 'P0001';
+    end if;
+    insert into working_hours (shop_id, professional_id, weekday, start_time, end_time)
+    values (s.id, p_professional_id, (x ->> 'dia')::int, (x ->> 'desde')::time, (x ->> 'hasta')::time);
+    n := n + 1;
+  end loop;
+  return jsonb_build_object('ok', true, 'franjas', n);
+end $$;
+
 -- Foto (logo) y portada del negocio. Las imágenes se suben al bucket
 -- `negocios` en la carpeta del negocio; acá sólo se guarda la ruta y se
 -- controla que sea de esa carpeta. null = quitar la foto.
@@ -143,7 +178,9 @@ begin
                     order by sv.sort_order, sv.name), '[]'::jsonb)
                   from services sv where sv.shop_id = v_shop),
     'profesionales', (select coalesce(jsonb_agg(jsonb_build_object(
-                    'id', pr.id, 'nombre', pr.name, 'activo', pr.active,
+                    'id', pr.id, 'nombre', pr.name, 'activo', pr.active, 'foto', pr.photo_path,
+                    'horarios', (select coalesce(jsonb_agg(jsonb_build_object('dia', w.weekday, 'desde', to_char(w.start_time, 'HH24:MI'), 'hasta', to_char(w.end_time, 'HH24:MI'))
+                                   order by w.weekday, w.start_time), '[]'::jsonb) from working_hours w where w.professional_id = pr.id),
                     'servicios', (select coalesce(jsonb_agg(sv.id), '[]'::jsonb) from services sv
                                    where sv.shop_id = v_shop and public._professional_does(pr.id, sv.id)))
                     order by pr.sort_order, pr.name), '[]'::jsonb)
@@ -159,7 +196,8 @@ revoke all on function
   public.admin_activar_profesional(uuid, boolean),
   public.admin_activar_servicio(uuid, boolean),
   public.equipo_y_servicios(),
-  public.admin_fotos(text, text)
+  public.admin_fotos(text, text),
+  public.admin_guardar_horarios(uuid, jsonb)
 from public, anon;
 
 grant execute on function
@@ -169,5 +207,6 @@ grant execute on function
   public.admin_activar_profesional(uuid, boolean),
   public.admin_activar_servicio(uuid, boolean),
   public.equipo_y_servicios(),
-  public.admin_fotos(text, text)
+  public.admin_fotos(text, text),
+  public.admin_guardar_horarios(uuid, jsonb)
 to authenticated;
