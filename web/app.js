@@ -127,11 +127,20 @@
     var t = function (c) { return Math.max(0, Math.min(255, Math.round(c * f))); };
     return '#' + ((1 << 24) + (t(r) << 16) + (t(g) << 8) + t(b)).toString(16).slice(1);
   }
-  function setTheme(primary, second) {
-    var s = document.documentElement.style, p = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary : '#4B2FE0';
-    s.setProperty('--accent', p); s.setProperty('--accent-dark', shade(p, 0.68));
-    s.setProperty('--accent2', /^#[0-9a-f]{6}$/i.test(second || '') ? second : '#FF7A59');
-    var meta = $('meta[name=theme-color]'); if (meta) meta.setAttribute('content', p);
+  function lum(hex) { var n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function onColor(hex) { return lum(hex) > 0.45 ? '#1A1530' : '#FFFFFF'; }
+  var ESTILOS = ['vibrante', 'fresco', 'nocturno', 'clasico'];
+  // Colores y estilo: en <html> para la app, o en un elemento para la vista previa del panel
+  function themeVars(el, primary, second) {
+    var s = el.style, p = /^#[0-9a-f]{6}$/i.test(primary || '') ? primary : '#4B2FE0', q = /^#[0-9a-f]{6}$/i.test(second || '') ? second : '#FF7A59';
+    s.setProperty('--accent', p); s.setProperty('--accent-dark', shade(p, 0.68)); s.setProperty('--on-accent', onColor(p));
+    s.setProperty('--accent2', q); s.setProperty('--on-accent2', onColor(q));
+    return p;
+  }
+  function setTheme(primary, second, estilo) {
+    var p = themeVars(document.documentElement, primary, second);
+    if (ESTILOS.indexOf(estilo) > 0) document.documentElement.setAttribute('data-estilo', estilo); else document.documentElement.removeAttribute('data-estilo');
+    var meta = $('meta[name=theme-color]'); if (meta) meta.setAttribute('content', estilo === 'nocturno' ? '#121016' : p);
   }
   function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
   function waLink(phone, text) {
@@ -246,7 +255,7 @@
       if (H !== location.hash) return;
       R = { slug: slug, b: b, pro: null, step: 'servicio' };
     }
-    var n = R.b.negocio; setTheme(n.color_principal, n.color_texto);
+    var n = R.b.negocio; setTheme(n.color_principal, n.color_texto, n.estilo);
     document.title = n.nombre + ' · Reservá tu turno';
     if (R.step === 'horario') return stepHorario();
     if (R.step === 'datos') return stepDatos();
@@ -259,7 +268,7 @@
     var svcs = R.b.servicios.filter(function (s) { return R.pro ? prosFor(s.id).some(function (p) { return p.id === R.pro; }) : prosFor(s.id).length; });
     var html = '<header class="bizhead' + (cover ? ' has-cover' : '') + '"' + (cover ? ' style="background-image:linear-gradient(rgba(10,8,25,.15),rgba(10,8,25,.72)),url(&quot;' + esc(cover) + '&quot;)"' : '') + '>' +
       '<div style="display:flex;align-items:center;gap:14px"><div class="ini" aria-hidden="true"' + (logo ? ' style="background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent"' : '') + '>' + esc(initials(n.nombre)) + '</div>' +
-      '<div style="min-width:0"><h1 style="margin:0;font-size:23px">' + esc(n.nombre) + '</h1><p style="margin:2px 0 0;font-size:14px;opacity:.92">' + esc(RUBROS[n.rubro] || '') + (n.direccion ? ' · ' + esc(n.direccion) : '') + '</p></div></div></header>' +
+      '<div style="min-width:0"><h1 style="margin:0;font-size:23px">' + esc(n.nombre) + '</h1><p style="margin:2px 0 0;font-size:14px;opacity:.92">' + esc(RUBROS[n.rubro] || '') + (n.direccion ? ' · ' + esc(n.direccion) : '') + '</p></div></div></header><div class="stripes" aria-hidden="true"></div>' +
       '<div class="pad" style="padding-top:18px">';
     if (n.descripcion) html += '<p class="sub" style="font-size:14px">' + esc(n.descripcion) + '</p>';
     if (!n.reservas_habilitadas) {
@@ -514,14 +523,14 @@
     var slug = p[0].toLowerCase();
     if (p[1] === 'turno' && p[2]) return viewTurnoLink(slug, p[2]);
     if (p[1] === 'oferta' && p[2]) return viewOferta(slug, p[2]);
-    if (!R || R.slug !== slug) R = null; else if (!p[1]) { R.step = R.step === 'listo' ? 'servicio' : R.step; }
+    R = null; // siempre datos frescos al entrar (precios, horarios, diseño)
     return viewNegocio(slug);
   }
 
   window.KLEN = {
     C: C, sb: sb, $: $, $$: $$, esc: esc, money: money, store: store, toast: toast, ERR: ERR, errMsg: errMsg, rpc: rpc, photoUrl: photoUrl,
     hora: hora, diaLargo: diaLargo, diaCorto: diaCorto, todayISO: todayISO, isoOf: isoOf, addDays: addDays, toTs: toTs,
-    RUBROS: RUBROS, ESTADOS: ESTADOS, ICON: ICON, BACK: BACK, setTheme: setTheme, initials: initials, waLink: waLink, link: link,
+    RUBROS: RUBROS, ESTADOS: ESTADOS, ICON: ICON, BACK: BACK, setTheme: setTheme, themeVars: themeVars, ESTILOS: ESTILOS, initials: initials, waLink: waLink, link: link,
     render: render, loading: loading, fail: fail, pwField: pwField, sheet: sheet, pushSubscribe: pushSubscribe, pushSupported: pushSupported,
     route: route, panelRoute: null
   };

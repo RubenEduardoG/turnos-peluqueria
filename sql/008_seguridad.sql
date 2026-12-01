@@ -37,7 +37,7 @@ end $$;
 -- Negocio: los miembros la leen; el dueño edita (no estado, pago ni slug)
 -- ---------------------------------------------------------------------
 grant select on public.shops to authenticated;
-grant update (business_name, business_type, staff_label, whatsapp_phone, address, about, instagram, color_primary, color_ink,
+grant update (business_name, business_type, staff_label, whatsapp_phone, address, about, instagram, color_primary, color_ink, theme,
               deposit_link, timezone, booking_enabled, auto_confirm, slot_step_minutes, min_booking_notice_minutes,
               max_booking_days_ahead, allow_same_day, min_cancel_notice_minutes, min_reschedule_notice_minutes,
               max_active_appointments_per_phone, no_show_block_threshold, offers_mode, offer_response_minutes,

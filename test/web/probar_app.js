@@ -128,6 +128,20 @@ const server = http.createServer((req, res) => {
   check(await page.evaluate(() => window.__MOCKDB.shops[0].business_name === 'Barbería Martín Palermo'), 'guarda los datos del negocio');
   await shot('09-negocio');
 
+  console.log('--- Diseño de la página');
+  await page.click('a[href="#/panel/diseno"]'); await page.waitForSelector('.estilo');
+  check((await page.locator('.estilo').count()) === 4, 'el negocio elige entre 4 estilos');
+  await page.click('.estilo[data-e=nocturno]'); await page.click('[data-act=col][data-k=p][data-c="#B0175A"]');
+  check((await page.getAttribute('#pv', 'data-estilo')) === 'nocturno', 'la vista previa cambia al instante');
+  await shot('09b-diseno');
+  await page.click('#go'); await page.waitForSelector('text=Diseño guardado');
+  check(await page.evaluate(() => window.__MOCKDB.shops[0].theme === 'nocturno' && window.__MOCKDB.shops[0].color_primary === '#B0175A'), 'guarda estilo y colores');
+  await page.goto(base + '/#/barberia-martin'); await page.waitForSelector('.svc');
+  check((await page.evaluate(() => document.documentElement.getAttribute('data-estilo'))) === 'nocturno', 'la página del negocio se ve con su estilo');
+  await shot('09c-pagina-nocturna');
+  await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head');
+  check(!(await page.evaluate(() => document.documentElement.getAttribute('data-estilo'))), 'el panel y K-len mantienen su diseño propio');
+
   console.log('--- Números');
   await page.goto(base + '/#/panel/numeros'); await page.waitForSelector('text=¿Cuánta plata entró?');
   check(/\$ [\d.]+/.test(await page.textContent('.adm-head .display')), 'muestra el total cobrado');

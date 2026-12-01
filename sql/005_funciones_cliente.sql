@@ -22,7 +22,7 @@ begin
     'negocio', jsonb_build_object(
       'slug', s.slug, 'nombre', s.business_name, 'rubro', s.business_type, 'etiqueta_profesional', s.staff_label, 'direccion', s.address, 'descripcion', s.about,
       'instagram', s.instagram, 'whatsapp', s.whatsapp_phone, 'logo', s.logo_path, 'portada', s.cover_path,
-      'color_principal', s.color_primary, 'color_texto', s.color_ink,
+      'color_principal', s.color_primary, 'color_texto', s.color_ink, 'estilo', s.theme,
       'reservas_habilitadas', public._shop_open(s), 'zona_horaria', s.timezone,
       'dias_hacia_adelante', s.max_booking_days_ahead, 'permite_mismo_dia', s.allow_same_day,
       'anticipacion_cancelar_min', s.min_cancel_notice_minutes,

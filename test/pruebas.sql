@@ -343,7 +343,20 @@ select t_ok((select cover_path is null and logo_path is null from shops where id
 :PROF2
 select t_err('select admin_fotos(null, null)', 'NO_AUTORIZADO', 'un profesional no cambia las fotos');
 
-\echo '--- 16. Caja: cobros y resumen'
+\echo '--- 15b. Diseño de la página'
+:ADMIN
+update shops set theme = 'nocturno', color_primary = '#B0175A' where id = my_shop_id();
+:ANON
+select t_ok(negocio_bundle('negocio-a') -> 'negocio' ->> 'estilo' = 'nocturno', 'el estilo elegido se ve en la página del negocio');
+:ADMIN
+select t_err('update shops set theme = ''neon'' where id = my_shop_id()', 'check', 'no acepta estilos inexistentes');
+:ADMINB
+update shops set theme = 'fresco' where slug = 'negocio-a';
+:ANON
+select t_ok(negocio_bundle('negocio-a') -> 'negocio' ->> 'estilo' = 'nocturno', 'otro dueño no cambia el diseño ajeno');
+:ADMIN
+update shops set theme = 'vibrante' where id = my_shop_id();
+
 :ADMIN
 select admin_cobrar_turno(:'pasado', 500, 'efectivo') is not null as x \gset
 select admin_crear_turno(:F2, :S30, date_trunc('minute', now()) - interval '2 hours', 'Eva', '5491100000013', null, true) ->> 'turno_id' as pasado2 \gset

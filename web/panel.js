@@ -412,6 +412,7 @@
       '<div class="grid2"><button type="button" class="btn ghost sm" data-act="copiar">Copiar</button><button type="button" class="btn ghost sm" data-act="compartir">Compartir</button></div>' +
       '<div class="qr" id="qr"><span class="small">Generando QR…</span></div><button type="button" class="btn outline sm" data-act="qrpng">Descargar QR para imprimir</button>' +
       '<span class="small">Ponelo en la bio de Instagram, en WhatsApp Business y en el mostrador.</span></section>' +
+      '<a class="card stack" href="#/panel/diseno" style="text-decoration:none;color:inherit"><div class="row-between"><div><b>Diseño de tu página</b><p class="small">Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0]) + ' · elegí estilo y colores</p></div><span style="display:flex;gap:6px"><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_primary || '#4B2FE0') + '"></span><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_ink || '#FF7A59') + '"></span></span></div></a>' +
       (K.pushSupported() ? '<section class="card stack"><b>Avisos en este celular</b><span class="small">Recibí una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">' + (window.Notification && Notification.permission === 'granted' ? 'Volver a vincular este celular' : 'Activar avisos') + '</button></section>' : '') +
       '<section class="stack"><h2 class="h2">Fotos</h2><div class="phcover" style="' + (cover ? 'background-image:url(&quot;' + esc(cover) + '&quot;)' : '') + '">' + (cover ? '' : 'Sin portada') + '<div class="phlogo" style="' + (logo ? 'background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent' : '') + '">' + esc(K.initials(s.business_name)) + '</div></div>' +
       '<div class="grid2" style="margin-top:34px"><label class="btn ghost sm upl">Cambiar portada<input type="file" accept="image/png,image/jpeg,image/webp" id="upC"></label><label class="btn ghost sm upl">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" id="upL"></label></div>' +
@@ -437,7 +438,6 @@
       '<label class="field">Dirección (opcional)<input type="text" id="da" maxlength="200" value="' + esc(s.address || '') + '"></label>' +
       '<label class="field">Descripción corta (opcional)<textarea id="dd" maxlength="500">' + esc(s.about || '') + '</textarea></label>' +
       '<label class="field">Instagram (opcional)<input type="text" id="di" maxlength="60" placeholder="@tunegocio" value="' + esc(s.instagram || '') + '"></label>' +
-      '<label class="field">Color de tu página<input type="color" id="dc" value="' + esc(/^#[0-9a-f]{6}$/i.test(s.color_primary || '') ? s.color_primary : '#4B2FE0') + '" style="padding:4px;height:50px"></label>' +
       '<label class="field">Link de pago para señas (opcional)<input type="url" id="ds" placeholder="https://mpago.la/..." value="' + esc(s.deposit_link || '') + '"><span class="hint">Por ejemplo tu link de Mercado Pago. K-len no cobra ni guarda tarjetas.</span></label>' +
       '<label class="field">¿Con cuántos días de anticipación pueden reservar?<input type="number" id="dmax" min="1" max="90" value="' + (s.max_booking_days_ahead || 5) + '"></label>' +
       '<label class="field">Pueden cancelar o cambiar hasta (horas antes)<input type="number" id="dcan" min="0" max="72" value="' + Math.round((s.min_cancel_notice_minutes || 0) / 60) + '"></label>' +
@@ -501,7 +501,7 @@
       var r = await sb.from('shops').update({
         business_name: $('#dn').value.trim(), business_type: $('#dr').value, whatsapp_phone: normTel($('#dw').value) || null,
         address: $('#da').value.trim() || null, about: $('#dd').value.trim() || null, instagram: $('#di').value.trim().replace(/^@/, '') || null,
-        color_primary: $('#dc').value, deposit_link: dep || null, max_booking_days_ahead: maxd,
+        deposit_link: dep || null, max_booking_days_ahead: maxd,
         min_cancel_notice_minutes: can * 60, min_reschedule_notice_minutes: can * 60,
         auto_confirm: $('#dauto').checked, offers_mode: $('#dlis').checked ? 'auto' : 'off'
       }).eq('id', s.id);
@@ -584,6 +584,60 @@
       }
     });
     if (sv) sb.from('services').select('deposit_amount,description').eq('id', sv.id).single().then(function (r) { if (r.data) { var bg = document.querySelector('.sheet'); if (!bg) return; if (r.data.deposit_amount) bg.querySelector('#ss').value = Math.round(r.data.deposit_amount); if (r.data.description) bg.querySelector('#sx').value = r.data.description; } });
+  }
+
+  // ------------------------------------------------------------------
+  // Diseño de la página del negocio: estilo y colores, con vista previa
+  // ------------------------------------------------------------------
+  var ESTILO_INFO = {
+    vibrante: ['Vibrante', 'Colorido y moderno, con tarjetas.'],
+    fresco: ['Fresco', 'Blanco y aireado, todo redondeado. Ideal spa, salud, uñas.'],
+    nocturno: ['Nocturno', 'Fondo oscuro, premium. Ideal barberías y tatuajes.'],
+    clasico: ['Clásico', 'Franja tipo poste de barbería y letras fuertes.']
+  };
+  var PRIM = ['#4B2FE0', '#1D3FA8', '#0E7C6E', '#B0175A', '#C2410C', '#7A5C3E', '#1A1530'];
+  var SEG = ['#FF7A59', '#F07035', '#FFB547', '#C8F169', '#9FE3D2', '#FFC2D6', '#FFFFFF'];
+  async function viewDiseno() {
+    var H = location.hash;
+    if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
+    try { await loadMe(true); } catch (e) { return K.fail(e, '#/panel/negocio'); }
+    if (H !== location.hash) return;
+    var s = shop(), D = { e: s.theme || 'vibrante', p: s.color_primary || '#4B2FE0', q: s.color_ink || '#FF7A59' };
+    var cover = K.photoUrl(s.cover_path), logo = K.photoUrl(s.logo_path);
+    var mini = function (e) {
+      return '<span class="mini-prev preview" data-estilo="' + e + '" data-mini="' + e + '"><span class="bizhead" style="padding:8px 10px;gap:0;flex-direction:row;align-items:center;border-radius:0"><span class="ini" style="width:22px;height:22px;font-size:9px;border-radius:7px">' + esc(K.initials(s.business_name)) + '</span></span><span class="stripes" style="height:6px"></span><span style="padding:6px 10px;display:flex;gap:6px"><span class="svc" style="padding:6px;height:16px;border-width:1px"></span><span class="btn cta" style="min-height:16px;width:40px;padding:0"></span></span></span>';
+    };
+    var sw = function (list, cur, k) { return list.map(function (c) { return '<button type="button" class="sw-c" data-act="col" data-k="' + k + '" data-c="' + c + '" aria-pressed="' + (c.toLowerCase() === cur.toLowerCase()) + '" aria-label="Color ' + c + '" style="background:' + c + '"></button>'; }).join(''); };
+    K.render('<div class="head"><a class="back" href="#/panel/negocio" aria-label="Volver">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">Diseño de tu página</h1></div><div class="pad bottom" style="gap:18px">' +
+      '<p class="small">Elegí cómo ven tus clientes tu página de reservas. El logo de K-len no cambia: esto es sólo tu página.</p>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">Estilo</h2><div class="estilos">' + K.ESTILOS.map(function (e) { return '<button type="button" class="estilo" data-act="est" data-e="' + e + '" aria-pressed="' + (D.e === e) + '">' + mini(e) + '<b style="font-size:15px">' + ESTILO_INFO[e][0] + '</b><span class="small">' + ESTILO_INFO[e][1] + '</span></button>'; }).join('') + '</div></section>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">Color principal</h2><div class="swatches" id="sp">' + sw(PRIM, D.p, 'p') + '</div><label class="field" style="font-weight:500">Otro color<input type="color" id="cp" value="' + esc(D.p) + '" style="padding:4px;height:46px"></label></section>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">Color de detalle</h2><div class="swatches" id="sq">' + sw(SEG, D.q, 'q') + '</div><label class="field" style="font-weight:500">Otro color<input type="color" id="cq" value="' + esc(D.q) + '" style="padding:4px;height:46px"></label></section>' +
+      '<section class="stack"><h2 class="h2" style="font-size:16px">Así la ven tus clientes</h2><div class="preview" id="pv">' +
+        '<header class="bizhead' + (cover ? ' has-cover' : '') + '"' + (cover ? ' style="background-image:linear-gradient(rgba(10,8,25,.15),rgba(10,8,25,.72)),url(&quot;' + esc(cover) + '&quot;);min-height:150px"' : '') + '><div style="display:flex;align-items:center;gap:12px"><div class="ini sm"' + (logo ? ' style="background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent"' : '') + '>' + esc(K.initials(s.business_name)) + '</div><div><h1 style="margin:0;font-size:19px">' + esc(s.business_name) + '</h1><p style="margin:2px 0 0;font-size:13px;opacity:.9">' + esc(K.RUBROS[s.business_type] || '') + '</p></div></div></header><div class="stripes"></div>' +
+        '<div class="pad" style="padding:14px 16px 16px;gap:10px"><h2 class="h1" style="font-size:20px">¿Qué te querés hacer?</h2><div class="chips"><span class="chip" aria-pressed="true" style="display:inline-flex;align-items:center">Cualquiera</span><span class="chip" style="display:inline-flex;align-items:center">Otro</span></div>' +
+        '<div class="svc"><span><span class="n">Servicio de ejemplo</span><span class="d">30 min</span></span><span class="p">$ 10.000</span></div>' +
+        '<div class="grid4"><span class="slot" style="display:flex;align-items:center;justify-content:center">10:00</span><span class="slot" aria-pressed="true" style="display:flex;align-items:center;justify-content:center">10:30</span><span class="slot" style="display:flex;align-items:center;justify-content:center">11:00</span><span class="slot" style="display:flex;align-items:center;justify-content:center">11:30</span></div>' +
+        '<span class="btn cta">Confirmar reserva</span></div></div></section>' +
+      '<p class="note err" id="de" hidden></p><button type="button" class="btn primary" data-act="ok" id="go">Guardar diseño</button><a class="btn ghost sm" href="' + esc(K.link(s.slug)) + '" target="_blank" rel="noopener">Ver mi página</a></div>' + nav('negocio'), {
+      est: function (t) { D.e = t.getAttribute('data-e'); $$('.estilo').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); }); paint(); },
+      col: function (t) { D[t.getAttribute('data-k')] = t.getAttribute('data-c'); $('#c' + t.getAttribute('data-k')).value = D[t.getAttribute('data-k')]; paint(); },
+      ok: async function (t) {
+        t.disabled = true; t.textContent = 'Guardando…';
+        var r = await sb.from('shops').update({ theme: D.e, color_primary: D.p, color_ink: D.q }).eq('id', s.id);
+        t.disabled = false; t.textContent = 'Guardar diseño';
+        if (r.error) return err($('#de'), r.error);
+        toast('Diseño guardado. Ya se ve en tu página.'); P.me = null;
+      }
+    });
+    ['p', 'q'].forEach(function (k) { $('#c' + k).oninput = function () { D[k] = this.value; paint(); }; });
+    function paint() {
+      var pv = $('#pv'); if (!pv) return;
+      pv.setAttribute('data-estilo', D.e); K.themeVars(pv, D.p, D.q);
+      $$('[data-mini]').forEach(function (m) { K.themeVars(m, D.p, D.q); });
+      $$('#sp .sw-c, #sq .sw-c').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-c').toLowerCase() === D[b.getAttribute('data-k')].toLowerCase())); });
+    }
+    paint();
   }
 
   // ------------------------------------------------------------------
@@ -675,6 +729,7 @@
         if (p[1] === 'nuevo') return viewNuevo();
         if (p[1] === 'avisar') return viewAvisar();
         if (p[1] === 'negocio') return viewNegocio();
+        if (p[1] === 'diseno') return viewDiseno();
         if (p[1] === 'numeros') return viewNumeros();
         return viewAgenda();
     }

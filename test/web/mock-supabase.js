@@ -58,7 +58,7 @@
   }
   function bundle(s) {
     return { negocio: { slug: s.slug, nombre: s.business_name, rubro: s.business_type, direccion: s.address, descripcion: s.about, instagram: s.instagram, whatsapp: s.whatsapp_phone, logo: s.logo_path, portada: s.cover_path,
-        color_principal: s.color_primary, color_texto: s.color_ink, reservas_habilitadas: active(s), dias_hacia_adelante: s.max_booking_days_ahead, lista_espera_activa: s.offers_mode !== 'off', fidelidad: null },
+        color_principal: s.color_primary, color_texto: s.color_ink, estilo: s.theme || 'vibrante', reservas_habilitadas: active(s), dias_hacia_adelante: s.max_booking_days_ahead, lista_espera_activa: s.offers_mode !== 'off', fidelidad: null },
       servicios: DB.svcs.filter(function (x) { return x.shop === s.id && x.active; }).map(function (x) { return { id: x.id, nombre: x.name, precio: x.price, duracion_min: x.duration, sena: x.deposit, descripcion: x.description }; }),
       profesionales: DB.pros.filter(function (p) { return p.shop === s.id && p.active; }).map(function (p) { return { id: p.id, nombre: p.name, servicios: p.servicios.slice(), horarios: [] }; }), galeria: [] };
   }
