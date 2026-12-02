@@ -194,8 +194,15 @@
 
   // Notificaciones push
   function b64ToUint8(b64) { var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  // La clave pública de las notificaciones se guarda en la base (config_publica): así se puede
+  // cambiar sin publicar la app de nuevo. Se recuerda en el celular para la próxima vez.
+  C.VAPID_PUBLIC_KEY = C.VAPID_PUBLIC_KEY || store.get('vapid') || '';
+  var vapidListo = (async function () {
+    try { var k = await rpc('config_publica'); if (k && k.vapid_public) { C.VAPID_PUBLIC_KEY = k.vapid_public; store.set('vapid', k.vapid_public); } } catch (e) { /* sin conexión: queda la guardada */ }
+  })();
   function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!C.VAPID_PUBLIC_KEY; }
   async function pushSubscribe() {
+    await vapidListo;
     if (!pushSupported()) throw new Error('PUSH_NO_DISPONIBLE');
     var perm = await Notification.requestPermission();
     if (perm !== 'granted') throw new Error('PUSH_DENEGADO');

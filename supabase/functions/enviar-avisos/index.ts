@@ -1,18 +1,18 @@
 // K-len · Edge Function "enviar-avisos"
 // Envía las notificaciones push pendientes de notification_queue (reservas,
 // cancelaciones, ofertas de lista de espera) y borra suscripciones vencidas.
-// La llama pg_cron cada minuto (sql/012_avisos_push.sql).
+// La dispara un Database Webhook de Supabase cada vez que entra un aviso en
+// notification_queue (con la clave de servicio que pone el propio webhook).
+// Sólo procesa la cola: llamarla de más no hace daño.
 //
 // Secretos (Supabase → Edge Functions → Secrets):
-//   AVISOS_SECRETO       una clave larga inventada por vos; la misma va en 012
-//   VAPID_PUBLIC_KEY     la pública (también va en web/config.js)
+//   VAPID_PUBLIC_KEY     la pública (también va en platform_settings.vapid_public)
 //   VAPID_PRIVATE_KEY    la privada: SÓLO acá, nunca en la app
 //   VAPID_SUBJECT        mailto:tu-email@dominio
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
-const SECRETO = Deno.env.get('AVISOS_SECRETO') ?? '';
 webpush.setVapidDetails(
   Deno.env.get('VAPID_SUBJECT') ?? 'mailto:tu-email@ejemplo.com',
   Deno.env.get('VAPID_PUBLIC_KEY') ?? '',
@@ -24,10 +24,7 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 
 type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 
-Deno.serve(async (req) => {
-  if (!SECRETO || req.headers.get('authorization') !== `Bearer ${SECRETO}`) {
-    return new Response('no autorizado', { status: 401 });
-  }
+Deno.serve(async () => {
   const { data: cola, error } = await db
     .from('notification_queue')
     .select('id, shop_id, customer_id, to_admin, kind, title, body, url, attempts')

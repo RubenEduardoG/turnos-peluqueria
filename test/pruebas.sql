@@ -464,5 +464,11 @@ select t_ok((select paid_until = (now() at time zone timezone)::date + 30 from s
 :ADMIN
 select t_err($$select super_permanente('$$ || :'nid' || $$')$$, 'NO_AUTORIZADO', 'un dueño no se puede hacer permanente');
 
+\echo '--- 22. Configuración pública'
+:ROOT
+update platform_settings set vapid_public = repeat('A', 87) where id;
+reset role; set role anon;
+select t_ok(length(config_publica() ->> 'vapid_public') = 87, 'la app lee la clave pública sin sesión');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

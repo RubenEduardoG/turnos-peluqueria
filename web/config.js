@@ -11,6 +11,6 @@ window.KLEN_CONFIG = {
   // Bucket de Storage con las fotos de los negocios
   BUCKET: 'negocios',
   // Email de contacto (aparece en privacidad y en eliminar cuenta; lo pide Google Play)
-  CONTACTO_EMAIL: '',
+  CONTACTO_EMAIL: 'rubengutierrez3@hotmail.com',
   ZONA_HORARIA: 'America/Argentina/Buenos_Aires'
 };

@@ -59,7 +59,7 @@ Hecho en Argentina.
 - Capturas de teléfono: `capturas/captura-01.png` … `captura-08.png` (1080×1920). Subí las 8.
 
 **Categoría:** Empresa (Business) · **Etiquetas:** Reservas, Productividad
-**Email de contacto:** [COMPLETAR]
+**Email de contacto:** rubengutierrez3@hotmail.com
 **Sitio web:** `https://k-len.pages.dev/negocios/`
 **Política de privacidad:** `https://k-len.pages.dev/#/privacidad`
 

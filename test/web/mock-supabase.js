@@ -160,6 +160,7 @@
       var serie = []; for (var d = 13; d >= 0; d--) serie.push({ dia: addDays(today(), -d), reservas: (d * 7) % 9, registros: d === 2 ? 1 : 0 });
       return { resumen: { negocios: negs.length, activos: negs.filter(function (x) { return x.activa; }).length, por_aprobar: negs.filter(function (x) { return x.estado === 'pending'; }).length, vencen_7_dias: 0, ingreso_mensual: 40000 * negs.filter(function (x) { return x.activa; }).length, registros_7d: 1, reservas_7d: 5 * negs.length, reservas_30d: 18 * negs.length, clientes_30d: 14 * negs.length, con_actividad_7d: negs.length }, serie: serie, recientes: negs.slice(0, 6), negocios: negs };
     },
+    config_publica: function () { return { vapid_public: '' }; },
     super_permanente: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; s.status = 'active'; s.paid_until = a.p_activar ? null : addDays(today(), 30); return { permanente: a.p_activar, vence: s.paid_until }; },
     super_negocio: function (a) {
       if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO';
