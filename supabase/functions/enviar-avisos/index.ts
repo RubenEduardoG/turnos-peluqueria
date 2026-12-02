@@ -13,11 +13,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
-webpush.setVapidDetails(
-  Deno.env.get('VAPID_SUBJECT') ?? 'mailto:tu-email@ejemplo.com',
-  Deno.env.get('VAPID_PUBLIC_KEY') ?? '',
-  Deno.env.get('VAPID_PRIVATE_KEY') ?? '',
-);
+const VAPID_OK = !!(Deno.env.get('VAPID_PUBLIC_KEY') && Deno.env.get('VAPID_PRIVATE_KEY'));
+if (VAPID_OK) {
+  webpush.setVapidDetails(
+    Deno.env.get('VAPID_SUBJECT') ?? 'mailto:avisos@k-len.app',
+    Deno.env.get('VAPID_PUBLIC_KEY')!,
+    Deno.env.get('VAPID_PRIVATE_KEY')!,
+  );
+}
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
 });
@@ -25,6 +28,7 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 
 Deno.serve(async () => {
+  if (!VAPID_OK) return new Response('faltan las claves VAPID en los secretos', { status: 503 });
   const { data: cola, error } = await db
     .from('notification_queue')
     .select('id, shop_id, customer_id, to_admin, kind, title, body, url, attempts')
