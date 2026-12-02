@@ -49,7 +49,7 @@ PARA NEGOCIOS
 • Cobrá al terminar cada turno (efectivo, transferencia, Mercado Pago, tarjeta) y mirá cuánta plata entró en el día, la semana o el mes.
 • Panel protegido con email y contraseña.
 
-Primer mes gratis para negocios. Después, $40.000 por mes con un profesional incluido y $20.000 por cada profesional extra, en pesos y sin comisiones por turno.
+Primer mes gratis para negocios, sin comisiones por turno.
 
 Hecho en Argentina.
 ```
@@ -62,12 +62,12 @@ Hecho en Argentina.
 **Categoría:** Empresa (Business) · **Etiquetas:** Reservas, Productividad
 **Email de contacto:** rubengutierrez3@hotmail.com
 **Sitio web:** `https://k-len.pages.dev/negocios/`
-**Política de privacidad:** `https://k-len.pages.dev/#/privacidad`
+**Política de privacidad:** `https://k-len.pages.dev/privacidad/`
 
 ## 3. Contenido de la app (Panel → Contenido de la app)
 
 ### Política de privacidad
-`https://k-len.pages.dev/#/privacidad`
+`https://k-len.pages.dev/privacidad/`
 
 ### Acceso a la app
 Elegí **"Toda la funcionalidad o parte de ella está restringida"** y agregá una cuenta para el revisor de Google:
@@ -96,7 +96,7 @@ No.
 ### Seguridad de los datos
 - ¿Recopila o comparte datos del usuario? **Sí, recopila**. **No comparte** con terceros.
 - ¿Los datos se cifran en tránsito? **Sí**.
-- ¿Los usuarios pueden pedir que se borren? **Sí** → `https://k-len.pages.dev/#/eliminar-cuenta`
+- ¿Los usuarios pueden pedir que se borren? **Sí** → `https://k-len.pages.dev/eliminar-cuenta/`
 
 | Tipo de dato | ¿Recopila? | Uso | ¿Opcional? |
 |---|---|---|---|
@@ -110,7 +110,7 @@ No.
 Ningún dato se usa para publicidad ni se vende.
 
 ### Eliminación de cuenta
-- URL: `https://k-len.pages.dev/#/eliminar-cuenta`
+- URL: `https://k-len.pages.dev/eliminar-cuenta/`
 - Dentro de la app: Panel → Negocio → "Eliminar mi cuenta y mi negocio".
 
 ### Permisos

@@ -513,7 +513,7 @@
     setTheme(); document.title = 'Eliminar cuenta · K-len';
     render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + BACK + '</a><span class="step">Eliminar cuenta</span></div><div class="pad bottom" style="font-size:15px;line-height:1.55">' +
       '<h1 class="h1">Cómo eliminar tu cuenta de K-len</h1>' +
-      '<h2 class="h2">Si tenés un negocio</h2><ol style="margin:0;padding-left:20px"><li>Entrá al panel con tu email y contraseña.</li><li>Andá a <b>Negocio</b> y, al final, tocá <b>Eliminar mi cuenta y mi negocio</b>.</li><li>Escribí ELIMINAR para confirmar.</li></ol>' +
+      '<h2 class="h2">Si tenés un negocio</h2><ol style="margin:0;padding-left:20px"><li>Entrá al panel con tu email y contraseña.</li><li>Andá a <b>Ajustes</b> › <b>Cuenta</b> y tocá <b>Eliminar mi cuenta y mi negocio</b>.</li><li>Escribí ELIMINAR para confirmar.</li></ol>' +
       '<p>Se borran en el momento tu usuario, tu negocio, sus turnos, clientes, cobros, equipo, servicios y fotos. No guardamos copias, salvo los respaldos de seguridad, que se eliminan solos en un máximo de 30 días.</p>' +
       '<a class="btn primary sm" href="#/entrar">Entrar al panel</a>' +
       '<p>Si no podés entrar, escribinos a ' + contacto() + ' desde el email de tu cuenta y la eliminamos por vos.</p>' +
@@ -526,6 +526,7 @@
       '<p>Cuando reservás un turno guardamos tu <b>nombre</b>, tu <b>teléfono</b> y, si lo escribís, un comentario. Los usamos sólo para gestionar tus turnos con ese negocio: confirmarlos, avisarte cambios y, si lo pedís, ofrecerte un horario que se libere.</p>' +
       '<p>Esos datos los ve <b>sólo el negocio</b> donde reservaste. Nunca se muestran en público ni se venden. El negocio es el responsable de la base de datos de sus clientes; K-len la guarda por cuenta del negocio.</p>' +
       '<p>No necesitás cuenta: en tu celular queda guardado un enlace privado para ver, cambiar o cancelar tus turnos. Si borrás los datos del navegador, el enlace se pierde pero el turno sigue vigente.</p>' +
+      '<p>Si tenés un negocio en K-len, guardamos tu <b>email</b>, los datos de tu negocio y su agenda para darte el servicio. No los compartimos con terceros.</p>' +
       '<p>K-len es desarrollada por RG Desarrollos (Argentina).</p>' +
       '<p>Podés pedir acceso, corrección o eliminación de tus datos al negocio o escribiendo a ' + contacto() + '. Los negocios pueden eliminar su cuenta desde el panel (<a href="#/eliminar-cuenta">cómo hacerlo</a>). La Agencia de Acceso a la Información Pública, órgano de control de la Ley 25.326, atiende denuncias y reclamos relacionados con datos personales.</p>' +
       '<p class="small">Última actualización: diciembre de 2026.</p></div>');
