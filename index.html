@@ -75,8 +75,8 @@ h2{font-size:clamp(30px,3.6vw,44px);line-height:1.1;margin:0 0 14px}
 .plan{border:1.5px solid var(--line);border-radius:28px;padding:30px;display:flex;flex-direction:column;gap:16px;background:#fff}
 .plan.hot{border:2px solid var(--brand);box-shadow:0 20px 40px rgba(75,47,224,.12)}
 .plan h3{margin:0;font-size:24px}
-.price{font-family:'Space Grotesk';font-size:40px;font-weight:700;line-height:1}
-.price small{font-size:16px;color:var(--muted);font-weight:500;font-family:Inter}
+.price{font-family:'Space Grotesk',Inter,sans-serif;font-size:40px;font-weight:700;line-height:1}
+.price small{font-size:16px;color:var(--muted);font-weight:500;font-family:Inter,sans-serif;display:block;margin-top:8px}
 .plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:15px;flex:1}
 .plan li{display:flex;gap:10px}
 .badge{align-self:flex-start;background:var(--coral);color:var(--ink);font-weight:700;font-size:13px;border-radius:999px;padding:5px 12px}
@@ -244,31 +244,21 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <section id="precios" style="background:var(--bg)">
   <div class="wrap">
     <p class="eyebrow">Precios</p>
-    <h2>Un abono mensual, sin comisiones por turno</h2>
-    <p class="intro">Primer mes gratis en todos los planes. Pagás en pesos y das de baja cuando quieras.</p>
-    <div class="prices">
-      <div class="plan">
-        <h3>Solo</h3>
-        <span class="price">$ [precio] <small>/ mes</small></span>
-        <span style="color:var(--muted)">Para quien atiende solo.</span>
-        <ul>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>1 profesional</li>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reservas ilimitadas</li>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Lista de espera automática</li>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tu enlace y tu QR</li>
-        </ul>
-        <a class="btn ghost" href="demo/#registro">Empezar gratis</a>
-      </div>
+    <h2>Un solo precio: pagás por cada profesional</h2>
+    <p class="intro">Primer mes gratis. Sin comisiones por turno. Pagás en pesos y das de baja cuando quieras.</p>
+    <div class="prices" style="grid-template-columns:minmax(0,420px);justify-content:center">
       <div class="plan hot">
-        <span class="badge">El más elegido</span>
-        <h3>Equipo</h3>
-        <span class="price">$ [precio] <small>/ mes</small></span>
-        <span style="color:var(--muted)">Para locales con varios profesionales.</span>
+        <span class="badge">Todo incluido</span>
+        <h3>K-len</h3>
+        <span class="price">$40.000 <small>/ mes por profesional</small></span>
+        <span style="color:var(--muted)">Si atendés solo, pagás $40.000. Con 3 profesionales, $120.000.</span>
         <ul>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Hasta 4 profesionales</li>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Todo lo del plan Solo</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Reservas ilimitadas</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Tu página, tu enlace y tu QR</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Recordatorios y confirmación por WhatsApp</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Lista de espera automática</li>
           <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Agenda y números por profesional</li>
-          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Profesional adicional: $ [precio]</li>
+          <li><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B2FE0" stroke-width="2.5" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Fotos, diseño y colores de tu negocio</li>
         </ul>
         <a class="btn primary" href="demo/#registro">Empezar gratis</a>
       </div>
