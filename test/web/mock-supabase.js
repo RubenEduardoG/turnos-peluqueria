@@ -131,7 +131,8 @@
     },
     admin_bloquear: function (a) { var s = needOwner(); DB.agenda.push({ id: uid(), shop: s.id, pro: a.p_professional_id || 'p-1', kind: 'block', status: 'active', start: a.p_desde, end: a.p_hasta, motivo: a.p_motivo }); return { bloqueos: [] }; },
     admin_quitar_bloqueo: function (a) { DB.agenda = DB.agenda.filter(function (x) { return x.id !== a.p_bloqueo_id; }); return { ok: true }; },
-    admin_registrar_push: function () { return { ok: true }; },
+    admin_registrar_push: function (a) { DB.pushes = (DB.pushes || []).concat([a.p_endpoint]); return { ok: true }; },
+    admin_quitar_push: function (a) { var n = (DB.pushes || []).length; DB.pushes = (DB.pushes || []).filter(function (e) { return e !== a.p_endpoint; }); return { quitados: n - DB.pushes.length }; },
     equipo_y_servicios: function () {
       var s = needOwner(), sv = DB.svcs.filter(function (x) { return x.shop === s.id; });
       return { servicios: sv.map(function (x) { return { id: x.id, nombre: x.name, duracion: x.duration, precio: x.price, activo: x.active }; }),

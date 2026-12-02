@@ -470,5 +470,16 @@ update platform_settings set vapid_public = repeat('A', 87) where id;
 reset role; set role anon;
 select t_ok(length(config_publica() ->> 'vapid_public') = 87, 'la app lee la clave pública sin sesión');
 
+\echo '--- 23. Apagar los avisos de un celular'
+:ADMIN
+select admin_registrar_push('https://push.ejemplo/abc', repeat('p', 40), repeat('a', 16)) is not null as x \gset
+select t_ok((admin_quitar_push('https://push.ejemplo/abc') ->> 'quitados')::int = 1, 'el dueño apaga los avisos de su celular');
+select t_ok((admin_quitar_push('https://push.ejemplo/abc') ->> 'quitados')::int = 0, 'apagarlos dos veces no falla');
+:SUPER
+select super_guardar_push('https://push.ejemplo/plat', repeat('p', 40), repeat('a', 16)) is not null as x \gset
+select t_ok((super_quitar_push('https://push.ejemplo/plat') ->> 'quitados')::int = 1, 'el administrador apaga sus avisos');
+:ADMIN
+select t_err($$select super_quitar_push('x')$$, 'NO_AUTORIZADO', 'un dueño no toca los avisos de la plataforma');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

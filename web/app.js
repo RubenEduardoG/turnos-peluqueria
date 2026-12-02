@@ -201,6 +201,9 @@
     try { var k = await rpc('config_publica'); if (k && k.vapid_public) { C.VAPID_PUBLIC_KEY = k.vapid_public; store.set('vapid', k.vapid_public); } } catch (e) { /* sin conexión: queda la guardada */ }
   })();
   function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!C.VAPID_PUBLIC_KEY; }
+  async function pushEndpoint() {
+    try { var reg = await navigator.serviceWorker.getRegistration(); var sub = reg && await reg.pushManager.getSubscription(); return sub ? sub.endpoint : null; } catch (e) { return null; }
+  }
   async function pushSubscribe() {
     await vapidListo;
     if (!pushSupported()) throw new Error('PUSH_NO_DISPONIBLE');
@@ -551,7 +554,7 @@
     C: C, sb: sb, $: $, $$: $$, esc: esc, money: money, store: store, toast: toast, ERR: ERR, errMsg: errMsg, rpc: rpc, photoUrl: photoUrl,
     hora: hora, diaLargo: diaLargo, diaCorto: diaCorto, todayISO: todayISO, isoOf: isoOf, addDays: addDays, toTs: toTs,
     RUBROS: RUBROS, ESTADOS: ESTADOS, ICON: ICON, BACK: BACK, setTheme: setTheme, themeVars: themeVars, ESTILOS: ESTILOS, initials: initials, waLink: waLink, link: link,
-    render: render, loading: loading, fail: fail, pwField: pwField, sheet: sheet, pushSubscribe: pushSubscribe, pushSupported: pushSupported,
+    render: render, loading: loading, fail: fail, pwField: pwField, sheet: sheet, pushSubscribe: pushSubscribe, pushSupported: pushSupported, pushEndpoint: pushEndpoint,
     route: route, panelRoute: null
   };
   window.addEventListener('hashchange', route);

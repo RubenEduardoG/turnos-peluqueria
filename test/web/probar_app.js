@@ -158,6 +158,22 @@ const server = http.createServer((req, res) => {
   check((await page.locator('.bars span').count()) === 30, 'gráfico por día del mes');
   await shot('10-numeros');
 
+  console.log('--- Avisos: activar y desactivar');
+  await page.evaluate(() => {
+    window.KLEN.C.VAPID_PUBLIC_KEY = 'x'.repeat(87);
+    window.KLEN.pushSupported = () => true;
+    window.KLEN.pushSubscribe = async () => ({ endpoint: 'https://push.test/1', p256dh: 'p'.repeat(40), auth: 'a'.repeat(16) });
+    window.KLEN.pushEndpoint = async () => 'https://push.test/1';
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true });
+  });
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-aviso=negocio]');
+  await page.check('[data-aviso=negocio]'); await page.waitForSelector('text=Avisos activados en este celular.');
+  check(await page.evaluate(() => (window.__MOCKDB.pushes || []).includes('https://push.test/1')), 'interruptor: activa los avisos de este celular');
+  await page.uncheck('[data-aviso=negocio]'); await page.waitForSelector('text=Avisos desactivados en este celular.');
+  check(await page.evaluate(() => !(window.__MOCKDB.pushes || []).includes('https://push.test/1')), 'interruptor: los desactiva');
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-aviso=negocio]');
+  check(!(await page.isChecked('[data-aviso=negocio]')), 'recuerda que están apagados');
+
   console.log('--- Abono');
   await page.evaluate(() => { var d = new Date(); d.setDate(d.getDate() + 3); window.__MOCKDB.shops[0].paid_until = d.toISOString().slice(0, 10); });
   await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('text=Tu abono');

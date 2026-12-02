@@ -148,6 +148,35 @@
   // ------------------------------------------------------------------
   // Estructura del panel
   // ------------------------------------------------------------------
+  // Interruptor de avisos en este celular: negocio (reservas) o plataforma (registros nuevos)
+  function avisoCard(tipo, titulo, texto) {
+    if (!K.pushSupported()) return '';
+    var on = K.store.get('avisos.' + tipo) === true && window.Notification && Notification.permission === 'granted';
+    return '<section class="card"><div class="row-between" style="gap:12px"><div style="min-width:0"><b>' + titulo + '</b><p class="small" id="av-' + tipo + '">' + (on ? 'Activados en este celular.' : texto) + '</p></div>' +
+      '<span class="switch"><input type="checkbox" data-aviso="' + tipo + '"' + (on ? ' checked' : '') + ' aria-label="' + titulo + '"><span></span></span></div></section>';
+  }
+  function bindAvisos() {
+    $$('[data-aviso]').forEach(function (i) {
+      i.onchange = async function () {
+        var tipo = i.getAttribute('data-aviso'), plat = tipo === 'plataforma';
+        i.disabled = true;
+        try {
+          if (i.checked) {
+            var su = await K.pushSubscribe();
+            await rpc(plat ? 'super_guardar_push' : 'admin_registrar_push', { p_endpoint: su.endpoint, p_p256dh: su.p256dh, p_auth: su.auth });
+            K.store.set('avisos.' + tipo, true); toast('Avisos activados en este celular.');
+          } else {
+            var ep = await K.pushEndpoint();
+            if (ep) await rpc(plat ? 'super_quitar_push' : 'admin_quitar_push', { p_endpoint: ep });
+            K.store.set('avisos.' + tipo, false); toast('Avisos desactivados en este celular.');
+          }
+          var p = document.getElementById('av-' + tipo);
+          if (p) p.textContent = i.checked ? 'Activados en este celular.' : 'Desactivados. Los podés volver a activar cuando quieras.';
+        } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); }
+        i.disabled = false;
+      };
+    });
+  }
   function nav(cur) {
     var t = shop() ? [['agenda', '#/panel', 'Agenda']] : [];
     if (owner()) t.push(['negocio', '#/panel/negocio', 'Negocio'], ['numeros', '#/panel/numeros', 'Números']);
@@ -209,7 +238,7 @@
     if (owner() && eq && (!eq.servicios.length || !eq.profesionales.some(function (p) { return p.horarios.length; }))) {
       html += '<div class="card stack"><b>Primeros pasos</b><span class="small">' + (eq.servicios.length ? '✓' : '1.') + ' Cargá tus servicios con precio y duración.</span><span class="small">' + (eq.profesionales.some(function (p) { return p.horarios.length; }) ? '✓' : '2.') + ' Poné tus horarios de atención.</span><span class="small">3. Compartí tu enlace y tu QR.</span><a class="btn primary sm" href="#/panel/negocio">Completar ahora</a></div>';
     }
-    if (owner() && K.pushSupported() && window.Notification && Notification.permission === 'default') {
+    if (owner() && K.pushSupported() && window.Notification && Notification.permission === 'default' && K.store.get('avisos.negocio') !== false) {
       html += '<div class="card stack"><b>Avisos de reservas en este celular</b><span class="small">Te llega una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">Activar avisos</button></div>';
     }
     if (!items.length) html += '<p class="sub center" style="padding:24px 0">No hay turnos este día.</p>';
@@ -236,7 +265,7 @@
       dia: function (t) { P.fecha = K.addDays(P.fecha, +t.getAttribute('data-n')); viewAgenda(); },
       hoy: function () { P.fecha = hoy; viewAgenda(); },
       pro: function (t) { P.pro = t.getAttribute('data-id') || null; viewAgenda(); },
-      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); toast('Listo: te avisamos cada reserva en este celular.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); K.store.set('avisos.negocio', true); toast('Listo: te avisamos cada reserva en este celular.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       conf: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'confirmed' }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       noshow: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'no_show' }); toast('Marcado: no vino.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       sena: async function (t) { t.disabled = true; try { await rpc('admin_marcar_sena', { p_turno_id: t.getAttribute('data-id'), p_pagada: true }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
@@ -438,7 +467,7 @@
       '<div class="qr" id="qr"><span class="small">Generando QR…</span></div><button type="button" class="btn outline sm" data-act="qrpng">Descargar QR para imprimir</button>' +
       '<span class="small">Ponelo en la bio de Instagram, en WhatsApp Business y en el mostrador.</span></section>' +
       '<a class="card stack" href="#/panel/diseno" style="text-decoration:none;color:inherit"><div class="row-between"><div><b>Diseño de tu página</b><p class="small">Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0]) + ' · elegí estilo y colores</p></div><span style="display:flex;gap:6px"><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_primary || '#4B2FE0') + '"></span><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_ink || '#FF7A59') + '"></span></span></div></a>' +
-      (K.pushSupported() ? '<section class="card stack"><b>Avisos en este celular</b><span class="small">Recibí una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">' + (window.Notification && Notification.permission === 'granted' ? 'Volver a vincular este celular' : 'Activar avisos') + '</button></section>' : '') +
+      avisoCard('negocio', 'Avisos de reservas en este celular', 'Recibí una notificación con cada reserva, cambio o cancelación.') +
       '<section class="stack"><h2 class="h2">Fotos</h2><div class="phcover" style="' + (cover ? 'background-image:url(&quot;' + esc(cover) + '&quot;)' : '') + '">' + (cover ? '' : 'Sin portada') + '<div class="phlogo" style="' + (logo ? 'background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent' : '') + '">' + esc(K.initials(s.business_name)) + '</div></div>' +
       '<div class="grid2" style="margin-top:34px"><label class="btn ghost sm upl">Cambiar portada<input type="file" accept="image/png,image/jpeg,image/webp" id="upC"></label><label class="btn ghost sm upl">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" id="upL"></label></div>' +
       '<div class="grid2">' + (cover ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmC">Quitar portada</button>' : '<span></span>') + (logo ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmL">Quitar foto</button>' : '') + '</div>' +
@@ -499,6 +528,7 @@
     });
     // QR
     (async function () { try { if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); var q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag(6, 2); } catch (e) { $('#qr').innerHTML = '<span class="small">No se pudo generar el QR. Probá recargar.</span>'; } })();
+    bindAvisos();
     $$('[data-actpro]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_profesional', { p_professional_id: i.getAttribute('data-actpro'), p_activo: i.checked }); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
     $$('[data-actsvc]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_servicio', { p_service_id: i.getAttribute('data-actsvc'), p_activo: i.checked }); toast(i.checked ? 'El servicio vuelve a aparecer.' : 'Servicio en pausa: los clientes no lo ven.'); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
     async function fotos(file, kind) {
@@ -806,7 +836,7 @@
       '<div class="grid3">' + '<div class="stat"><b>' + (R.por_aprobar || 0) + '</b><span>por aprobar</span></div><div class="stat"><b>' + (R.vencen_7_dias || 0) + '</b><span>vencen en 7 días</span></div><div class="stat"><b>' + (R.con_actividad_7d || 0) + '</b><span>con reservas esta semana</span></div></div></header>' +
       '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px">' +
       list.filter(function (x) { return x.estado === 'pending'; }).map(function (x) { return '<a class="note warn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit" href="#/plataforma/aprobar/' + x.id + '"><span><b>' + esc(x.nombre) + '</b> espera tu aprobación</span><b>Ver y aceptar →</b></a>'; }).join('') +
-      (K.pushSupported() ? '<button type="button" class="btn ghost sm" data-act="avisos">Avisarme en este celular cuando se registre alguien</button>' : '') +
+      avisoCard('plataforma', 'Avisos de registros en este celular', 'Te llega una notificación cuando se registra un negocio nuevo.') +
       '<section class="card stack"><div class="row-between"><b>Actividad, últimos 14 días</b><span class="small">reservas por día</span></div><div class="tb-bars" role="img" aria-label="Reservas por día en los últimos 14 días">' + barras + '</div><p class="small">El +1, +2 debajo de un día son los negocios nuevos que se registraron ese día.</p></section>' +
       '<section class="card"><b>Recién registrados</b><ul style="list-style:none;margin:8px 0 0;padding:0">' + (recientes || '<li class="small" style="padding-top:8px">Todavía no se registró ningún negocio.</li>') + '</ul></section>' +
       '<h2 class="h2" style="margin:8px 0 0">Negocios</h2><div class="chips" role="group" aria-label="Filtrar negocios">' + FILTROS.map(function (f) { return '<button type="button" class="chip sm" data-act="fil" data-f="' + f[0] + '" aria-pressed="' + (fil === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
@@ -834,7 +864,6 @@
         var n = function (id) { return +String($(id).value).replace(/\D/g, ''); };
         try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
-      avisos: async function (b) { b.disabled = true; try { var su = await K.pushSubscribe(); await rpc('super_guardar_push', { p_endpoint: su.endpoint, p_p256dh: su.p256dh, p_auth: su.auth }); toast('Listo: te avisamos en este celular.'); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } },
       perm: function (t) {
         var id = t.getAttribute('data-id'), on = t.getAttribute('data-on') === '1', nom = t.getAttribute('data-n');
         K.sheet(on
@@ -847,8 +876,8 @@
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
     });
+    bindAvisos();
   }
-
 
   // Pantalla del enlace del aviso: aceptar un negocio nuevo con un toque
   async function viewAprobar(id) {

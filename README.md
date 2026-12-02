@@ -28,6 +28,7 @@ sql/                         migraciones numeradas; se pegan EN ORDEN en el edit
   016_avisos_plataforma.sql  aviso por email al administrador cuando se registra un negocio, con enlace para aceptarlo
   017_permanente.sql         negocios habilitados en forma permanente (sin vencimiento ni abono)
   018_config_publica.sql     clave pública de las notificaciones guardada en la base
+  019_quitar_avisos.sql      apagar las notificaciones de un celular
 test/
   correr_pruebas.sh          base limpia + shim + migraciones + pruebas + concurrencia
   supabase_shim.sql          simula auth.uid() y los roles de Supabase
