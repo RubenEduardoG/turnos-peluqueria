@@ -13,6 +13,7 @@ Copiá y pegá cada campo en Play Console. Los datos marcados con **[COMPLETAR]*
 | App o juego | App |
 | Gratis o pago | Gratis |
 | Package (lo pone PWABuilder) | `ar.com.klen.app` |
+| Nombre del desarrollador (Play Console → Configuración → Página del desarrollador) | `RG Desarrollos` |
 
 ## 2. Ficha de Play Store
 

@@ -231,7 +231,8 @@
       '<p class="small center" id="hint">Por ejemplo: corte, masajes, uñas, nutrición</p>' +
       '<div id="res" class="stack" style="width:100%"></div>' +
       '<a class="home-biz" href="/negocios/">¿Tenés un negocio? <b>Registralo gratis</b></a>' +
-      '<a class="home-biz" style="padding-top:0;margin-top:0" href="#/entrar">Entrar al panel de mi negocio</a></div>' + clientNav('inicio'));
+      '<a class="home-biz" style="padding-top:0;margin-top:0" href="#/entrar">Entrar al panel de mi negocio</a>' +
+      '<p class="credito">Desarrollado por <b>RG Desarrollos</b></p></div>' + clientNav('inicio'));
     var q = $('#q'), timer, seq = 0;
     q.addEventListener('input', function () {
       clearTimeout(timer);
@@ -299,7 +300,7 @@
     var links = '';
     if (n.whatsapp) links += '<a class="btn outline sm" href="' + esc(waLink(n.whatsapp, 'Hola ' + n.nombre + '! Te escribo desde K-len.')) + '" target="_blank" rel="noopener">Consultar por WhatsApp</a>';
     if (n.instagram) links += '<a class="btn ghost sm" href="https://instagram.com/' + esc(String(n.instagram).replace(/^@/, '')) + '" target="_blank" rel="noopener">Instagram</a>';
-    html += links + '<p class="powered">Reservas con <b>K-len</b> · <a href="#/">ver otros negocios</a></p></div>' + clientNav('');
+    html += links + '<p class="powered">Reservas con <b>K-len</b> · <a href="#/">ver otros negocios</a><br>Desarrollado por <b>RG Desarrollos</b></p></div>' + clientNav('');
     render(html, {
       pro: function (t) { R.pro = t.getAttribute('data-id') || null; stepServicio(); },
       svc: function (t) { R.svc = R.b.servicios.filter(function (s) { return s.id === t.getAttribute('data-id'); })[0]; R.step = 'horario'; R.fecha = null; R.inicio = null; stepHorario(); }
@@ -525,6 +526,7 @@
       '<p>Cuando reservás un turno guardamos tu <b>nombre</b>, tu <b>teléfono</b> y, si lo escribís, un comentario. Los usamos sólo para gestionar tus turnos con ese negocio: confirmarlos, avisarte cambios y, si lo pedís, ofrecerte un horario que se libere.</p>' +
       '<p>Esos datos los ve <b>sólo el negocio</b> donde reservaste. Nunca se muestran en público ni se venden. El negocio es el responsable de la base de datos de sus clientes; K-len la guarda por cuenta del negocio.</p>' +
       '<p>No necesitás cuenta: en tu celular queda guardado un enlace privado para ver, cambiar o cancelar tus turnos. Si borrás los datos del navegador, el enlace se pierde pero el turno sigue vigente.</p>' +
+      '<p>K-len es desarrollada por RG Desarrollos (Argentina).</p>' +
       '<p>Podés pedir acceso, corrección o eliminación de tus datos al negocio o escribiendo a ' + contacto() + '. Los negocios pueden eliminar su cuenta desde el panel (<a href="#/eliminar-cuenta">cómo hacerlo</a>). La Agencia de Acceso a la Información Pública, órgano de control de la Ley 25.326, atiende denuncias y reclamos relacionados con datos personales.</p>' +
       '<p class="small">Última actualización: diciembre de 2026.</p></div>');
   }

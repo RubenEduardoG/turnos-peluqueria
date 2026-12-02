@@ -494,7 +494,8 @@
       avisos: ['Avisos', avisoCard('negocio', 'Avisos de reservas en este celular', 'Recibí una notificación con cada reserva, cambio o cancelación.') || '<p class="note">Este navegador no permite notificaciones. En iPhone: Compartir → "Agregar a inicio" y abrí K-len desde ese ícono.</p>'],
       abono: ['Tu abono', abonoCard() || '<p class="small">Sin datos del abono.</p>'],
       cuenta: ['Cuenta', '<section class="card stack"><p class="small">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p><button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button></section>' +
-        '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button>']
+        '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button>' +
+        '<p class="credito">K-len · Desarrollado por <b>RG Desarrollos</b></p>']
     };
     var html = '';
     // Profesionales
@@ -890,7 +891,7 @@
       '<label class="field">Link de pago (Mercado Pago)<input type="url" id="pl" placeholder="https://mpago.la/..." value="' + esc(cf.pago_link || '') + '"></label>' +
       '<label class="field">Tu WhatsApp para comprobantes<input type="tel" id="pw2" placeholder="+54 9 11 ..." value="' + esc(cf.contacto_whatsapp || '') + '"></label>' +
       '<button type="button" class="btn ghost sm" data-act="precios">Guardar precios</button></section>' +
-      (shop() ? '' : '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button>') + '</div>' + nav('plataforma'), {
+      (shop() ? '' : '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button>') + '<p class="credito">K-len · Desarrollado por <b>RG Desarrollos</b></p></div>' + nav('plataforma'), {
       act: function (t) {
         var id = t.getAttribute('data-id');
         K.sheet('<h2 class="h2">Activar ' + esc(t.getAttribute('data-n')) + '</h2><p class="small">Suma un mes desde hoy o desde el vencimiento, lo que sea más tarde.</p><label class="field">Monto cobrado (opcional)<input type="text" inputmode="numeric" id="am" value="' + esc(String(Math.round(+t.getAttribute('data-m') || 0) || '')) + '"></label><label class="field">Nota (opcional)<input type="text" id="an" placeholder="Ej.: transferencia"></label><button type="button" class="btn primary" data-act="ok">Activar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
