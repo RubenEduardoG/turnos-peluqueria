@@ -538,6 +538,7 @@
     if (/access_token=|error_description=|type=recovery/.test(raw)) return; // lo procesa Supabase
     var p = raw.split('?')[0].split('/').filter(Boolean).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
     var K = window.KLEN;
+    document.documentElement.classList.toggle('panel', p[0] === 'panel' || p[0] === 'plataforma');
     if (!p.length) return viewInicio();
     if (p[0] === 'mis-turnos') return viewMisTurnos(p[1]);
     if (p[0] === 'privacidad') return viewPrivacidad();

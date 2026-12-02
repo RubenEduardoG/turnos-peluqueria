@@ -149,9 +149,10 @@
   // Estructura del panel
   // ------------------------------------------------------------------
   // Interruptor de avisos en este celular: negocio (reservas) o plataforma (registros nuevos)
+  function avisoClave(tipo) { return tipo === 'negocio' ? 'avisos.negocio.' + (shop() ? shop().id : '') : 'avisos.plataforma'; }
   function avisoCard(tipo, titulo, texto) {
     if (!K.pushSupported()) return '';
-    var on = K.store.get('avisos.' + tipo) === true && window.Notification && Notification.permission === 'granted';
+    var on = K.store.get(avisoClave(tipo)) === true && window.Notification && Notification.permission === 'granted';
     return '<section class="card"><div class="row-between" style="gap:12px"><div style="min-width:0"><b>' + titulo + '</b><p class="small" id="av-' + tipo + '">' + (on ? 'Activados en este celular.' : texto) + '</p></div>' +
       '<span class="switch"><input type="checkbox" data-aviso="' + tipo + '"' + (on ? ' checked' : '') + ' aria-label="' + titulo + '"><span></span></span></div></section>';
   }
@@ -164,11 +165,11 @@
           if (i.checked) {
             var su = await K.pushSubscribe();
             await rpc(plat ? 'super_guardar_push' : 'admin_registrar_push', { p_endpoint: su.endpoint, p_p256dh: su.p256dh, p_auth: su.auth });
-            K.store.set('avisos.' + tipo, true); toast('Avisos activados en este celular.');
+            K.store.set(avisoClave(tipo), true); toast('Avisos activados en este celular.');
           } else {
             var ep = await K.pushEndpoint();
             if (ep) await rpc(plat ? 'super_quitar_push' : 'admin_quitar_push', { p_endpoint: ep });
-            K.store.set('avisos.' + tipo, false); toast('Avisos desactivados en este celular.');
+            K.store.set(avisoClave(tipo), false); toast('Avisos desactivados en este celular.');
           }
           var p = document.getElementById('av-' + tipo);
           if (p) p.textContent = i.checked ? 'Activados en este celular.' : 'Desactivados. Los podés volver a activar cuando quieras.';
@@ -179,7 +180,7 @@
   }
   function nav(cur) {
     var t = shop() ? [['agenda', '#/panel', 'Agenda']] : [];
-    if (owner()) t.push(['negocio', '#/panel/negocio', 'Negocio'], ['numeros', '#/panel/numeros', 'Números']);
+    if (owner()) t.push(['numeros', '#/panel/numeros', 'Números'], ['negocio', '#/panel/negocio', 'Ajustes']);
     if (P.me && P.me.plataforma) t.push(['plataforma', '#/plataforma', 'Mi panel']);
     if (!shop()) t.push(['app', '#/', 'Ver la app']);
     return '<nav class="nav" aria-label="Secciones del panel">' + t.map(function (x) { return '<a href="' + x[1] + '"' + (cur === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + '</a>'; }).join('') + '</nav>';
@@ -238,11 +239,11 @@
     if (owner() && eq && (!eq.servicios.length || !eq.profesionales.some(function (p) { return p.horarios.length; }))) {
       html += '<div class="card stack"><b>Primeros pasos</b><span class="small">' + (eq.servicios.length ? '✓' : '1.') + ' Cargá tus servicios con precio y duración.</span><span class="small">' + (eq.profesionales.some(function (p) { return p.horarios.length; }) ? '✓' : '2.') + ' Poné tus horarios de atención.</span><span class="small">3. Compartí tu enlace y tu QR.</span><a class="btn primary sm" href="#/panel/negocio">Completar ahora</a></div>';
     }
-    if (owner() && K.pushSupported() && window.Notification && Notification.permission === 'default' && K.store.get('avisos.negocio') !== false) {
+    if (owner() && K.pushSupported() && window.Notification && Notification.permission === 'default' && K.store.get(avisoClave('negocio')) !== false) {
       html += '<div class="card stack"><b>Avisos de reservas en este celular</b><span class="small">Te llega una notificación con cada reserva, cambio o cancelación.</span><button type="button" class="btn outline sm" data-act="push">Activar avisos</button></div>';
     }
     if (!items.length) html += '<p class="sub center" style="padding:24px 0">No hay turnos este día.</p>';
-    html += items.map(function (i) {
+    html += '<div class="agenda-grid">' + items.map(function (i) {
       var hh = K.hora(i.inicio);
       if (i.tipo === 'block') return '<div class="item block"><div class="top"><span class="hh">' + hh + '</span><span class="who"><b>Bloqueado hasta las ' + K.hora(i.fin) + '</b><span>' + esc(i.motivo || 'Sin motivo') + (pros.length > 1 ? ' · ' + esc(byId[i.profesional] || '') : '') + '</span></span>' + (owner() ? '<button type="button" class="mini" data-act="quitar" data-id="' + i.id + '">Quitar</button>' : '') + '</div></div>';
       if (i.tipo === 'hold') return '<div class="item block"><div class="top"><span class="hh">' + hh + '</span><span class="who"><b>Libre · ofrecido a la lista de espera</b><span>Se confirma solo si alguien lo acepta.</span></span></div></div>';
@@ -258,14 +259,14 @@
       if (i.sena && i.estado_sena !== 'paid' && owner() && vivo) btns.push('<button type="button" class="mini" data-act="sena" data-id="' + i.id + '">Seña pagada</button>');
       if (btns.length) h += '<div class="grid2">' + btns.join('') + '</div>';
       return h + '</div>';
-    }).join('');
+    }).join('') + '</div>';
     html += '</div>' + nav('agenda');
     var find = function (t) { var id = t.getAttribute('data-id'); return items.filter(function (x) { return x.id === id; })[0]; };
     if (H !== location.hash) return; K.render(html, {
       dia: function (t) { P.fecha = K.addDays(P.fecha, +t.getAttribute('data-n')); viewAgenda(); },
       hoy: function () { P.fecha = hoy; viewAgenda(); },
       pro: function (t) { P.pro = t.getAttribute('data-id') || null; viewAgenda(); },
-      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); K.store.set('avisos.negocio', true); toast('Listo: te avisamos cada reserva en este celular.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
+      push: async function (t) { t.disabled = true; try { var sub = await K.pushSubscribe(); await rpc('admin_registrar_push', { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth }); K.store.set(avisoClave('negocio'), true); toast('Listo: te avisamos cada reserva en este celular.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       conf: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'confirmed' }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       noshow: async function (t) { t.disabled = true; try { await rpc('admin_marcar_turno', { p_turno_id: t.getAttribute('data-id'), p_estado: 'no_show' }); toast('Marcado: no vino.'); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
       sena: async function (t) { t.disabled = true; try { await rpc('admin_marcar_sena', { p_turno_id: t.getAttribute('data-id'), p_pagada: true }); viewAgenda(); } catch (e) { t.disabled = false; toast(K.errMsg(e)); } },
@@ -461,31 +462,55 @@
     K.loading();
     var eq; try { await loadMe(true); eq = await equipo(true); } catch (e) { return K.fail(e, '#/panel'); }
     var s = shop(), url = K.link(s.slug), cover = K.photoUrl(s.cover_path), logo = K.photoUrl(s.logo_path);
-    var html = '<header class="adm-head"><span class="small">Panel</span><h1 style="margin:0;font-size:24px">Mi negocio</h1></header><div class="pad" style="padding-top:16px;padding-bottom:16px;gap:20px">' + banner(true) + abonoCard() +
-      '<section class="card stack"><b>Tu enlace para clientes</b><a href="' + esc(url) + '" target="_blank" rel="noopener" style="word-break:break-all;font-weight:600">' + esc(url) + '</a>' +
+    var SEC = (location.hash.split('/')[3] || '').split('?')[0];
+    var nPro = eq.profesionales.filter(function (p) { return p.activo; }).length, nSvc = eq.servicios.filter(function (x) { return x.activo; }).length;
+    var conHor = eq.profesionales.some(function (p) { return p.horarios.length; });
+    var avOn = K.store.get(avisoClave('negocio')) === true && window.Notification && Notification.permission === 'granted';
+    var IC = {
+      pagina: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+      diseno: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/>',
+      fotos: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
+      equipo: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+      servicios: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+      datos: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.5"/>',
+      avisos: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+      abono: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/>',
+      cuenta: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+    };
+    var tile = function (k, href, t, sub, warn) {
+      return '<a class="tile' + (warn ? ' warn' : '') + '" href="' + href + '"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg><b>' + t + '</b><span>' + sub + '</span></a>';
+    };
+    var A = '#/panel/ajustes/';
+    var secs = {
+      pagina: ['Tu página y QR', '<section class="card stack"><b>Tu enlace para clientes</b><a href="' + esc(url) + '" target="_blank" rel="noopener" style="word-break:break-all;font-weight:600">' + esc(url) + '</a>' +
       '<div class="grid2"><button type="button" class="btn ghost sm" data-act="copiar">Copiar</button><button type="button" class="btn ghost sm" data-act="compartir">Compartir</button></div>' +
       '<div class="qr" id="qr"><span class="small">Generando QR…</span></div><button type="button" class="btn outline sm" data-act="qrpng">Descargar QR para imprimir</button>' +
       '<span class="small">Ponelo en la bio de Instagram, en WhatsApp Business y en el mostrador.</span></section>' +
-      '<a class="card stack" href="#/panel/diseno" style="text-decoration:none;color:inherit"><div class="row-between"><div><b>Diseño de tu página</b><p class="small">Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0]) + ' · elegí estilo y colores</p></div><span style="display:flex;gap:6px"><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_primary || '#4B2FE0') + '"></span><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_ink || '#FF7A59') + '"></span></span></div></a>' +
-      avisoCard('negocio', 'Avisos de reservas en este celular', 'Recibí una notificación con cada reserva, cambio o cancelación.') +
-      '<section class="stack"><h2 class="h2">Fotos</h2><div class="phcover" style="' + (cover ? 'background-image:url(&quot;' + esc(cover) + '&quot;)' : '') + '">' + (cover ? '' : 'Sin portada') + '<div class="phlogo" style="' + (logo ? 'background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent' : '') + '">' + esc(K.initials(s.business_name)) + '</div></div>' +
+      '<a class="card stack" href="#/panel/diseno" style="text-decoration:none;color:inherit"><div class="row-between"><div><b>Diseño de tu página</b><p class="small">Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0]) + ' · elegí estilo y colores</p></div><span style="display:flex;gap:6px"><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_primary || '#4B2FE0') + '"></span><span class="sw-c" style="width:28px;height:28px;background:' + esc(s.color_ink || '#FF7A59') + '"></span></span></div></a>'],
+      fotos: ['Fotos', '<section class="stack"><div class="phcover" style="' + (cover ? 'background-image:url(&quot;' + esc(cover) + '&quot;)' : '') + '">' + (cover ? '' : 'Sin portada') + '<div class="phlogo" style="' + (logo ? 'background-image:url(&quot;' + esc(logo) + '&quot;);color:transparent' : '') + '">' + esc(K.initials(s.business_name)) + '</div></div>' +
       '<div class="grid2" style="margin-top:34px"><label class="btn ghost sm upl">Cambiar portada<input type="file" accept="image/png,image/jpeg,image/webp" id="upC"></label><label class="btn ghost sm upl">Cambiar foto<input type="file" accept="image/png,image/jpeg,image/webp" id="upL"></label></div>' +
       '<div class="grid2">' + (cover ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmC">Quitar portada</button>' : '<span></span>') + (logo ? '<button type="button" class="btn link" style="color:var(--danger)" data-act="rmL">Quitar foto</button>' : '') + '</div>' +
-      '<p class="small">La portada va arriba de tu página (ideal horizontal). La foto, en el cuadrado: tu logo o una foto tuya. La achicamos sola.</p></section>';
+      '<p class="small">La portada va arriba de tu página (ideal horizontal). La foto, en el cuadrado: tu logo o una foto tuya. La achicamos sola.</p></section>'],
+      avisos: ['Avisos', avisoCard('negocio', 'Avisos de reservas en este celular', 'Recibí una notificación con cada reserva, cambio o cancelación.') || '<p class="note">Este navegador no permite notificaciones. En iPhone: Compartir → "Agregar a inicio" y abrí K-len desde ese ícono.</p>'],
+      abono: ['Tu abono', abonoCard() || '<p class="small">Sin datos del abono.</p>'],
+      cuenta: ['Cuenta', '<section class="card stack"><p class="small">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p><button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button></section>' +
+        '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button>']
+    };
+    var html = '';
     // Profesionales
-    html += '<section class="stack"><h2 class="h2">Profesionales</h2><p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno.</p>' + eq.profesionales.map(function (p) {
+    secs.equipo = ['Equipo y horarios', '<section class="stack"><p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno.</p>' + eq.profesionales.map(function (p) {
       var hs = p.horarios.length ? DIAS.filter(function (d) { return p.horarios.some(function (h) { return h.dia === d[0]; }); }).map(function (d) { return d[1] + ' ' + p.horarios.filter(function (h) { return h.dia === d[0]; }).map(function (h) { return h.desde + '–' + h.hasta; }).join(' y '); }).join(' · ') : 'Sin horarios: no recibe reservas';
       return '<article class="card stack' + (p.activo ? '' : ' off') + '"><div class="row-between"><div><b style="font-size:16px;display:block">' + esc(p.nombre) + '</b><span class="small">' + (p.activo ? 'Recibe reservas' : 'En pausa') + '</span></div><span class="switch"><input type="checkbox" data-actpro="' + p.id + '"' + (p.activo ? ' checked' : '') + ' aria-label="Activo: ' + esc(p.nombre) + '"><span></span></span></div>' +
         '<div class="chips">' + eq.servicios.map(function (sv) { var on = p.servicios.indexOf(sv.id) !== -1; return '<button type="button" class="chip sm acc" data-act="ps" data-p="' + p.id + '" data-s="' + sv.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(sv.nombre) + '</button>'; }).join('') + '</div>' +
         '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button></article>';
-    }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">+ Agregar profesional</button></section>';
+    }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">+ Agregar profesional</button></section>'];
     // Servicios
-    html += '<section class="stack"><h2 class="h2">Servicios</h2>' + (eq.servicios.length ? eq.servicios.map(function (sv) {
+    secs.servicios = ['Servicios', '<section class="stack">' + (eq.servicios.length ? eq.servicios.map(function (sv) {
       var who = eq.profesionales.filter(function (p) { return p.servicios.indexOf(sv.id) !== -1; }).map(function (p) { return p.nombre; });
       return '<div class="item' + (sv.activo ? '' : ' off') + '"><div class="top"><span class="who"><b>' + esc(sv.nombre) + '</b><span>' + sv.duracion + ' min · ' + money(sv.precio) + ' · ' + esc(who.join(', ') || 'nadie lo hace') + '</span></span><span class="switch"><input type="checkbox" data-actsvc="' + sv.id + '"' + (sv.activo ? ' checked' : '') + ' aria-label="Ofrecer ' + esc(sv.nombre) + '"><span></span></span></div><button type="button" class="mini" data-act="editsvc" data-s="' + sv.id + '">Editar</button></div>';
-    }).join('') : '<p class="note warn">Todavía no cargaste servicios. Sin servicios no se puede reservar.</p>') + '<button type="button" class="btn ghost sm" data-act="addsvc">+ Agregar servicio</button></section>';
+    }).join('') : '<p class="note warn">Todavía no cargaste servicios. Sin servicios no se puede reservar.</p>') + '<button type="button" class="btn ghost sm" data-act="addsvc">+ Agregar servicio</button></section>'];
     // Datos y reglas
-    html += '<section class="stack"><h2 class="h2">Datos y reglas</h2><form id="fd" class="stack" style="gap:12px" novalidate>' +
+    secs.datos = ['Datos y reglas', '<section class="stack"><form id="fd" class="stack" style="gap:12px" novalidate>' +
       '<label class="field">Nombre<input type="text" id="dn" maxlength="80" value="' + esc(s.business_name) + '"></label>' +
       '<label class="field">Rubro<select id="dr">' + rubroOpts(s.business_type) + '</select></label>' +
       '<label class="field">WhatsApp<input type="tel" id="dw" inputmode="tel" value="' + esc(s.whatsapp_phone || '') + '"></label>' +
@@ -497,9 +522,27 @@
       '<label class="field">Pueden cancelar o cambiar hasta (horas antes)<input type="number" id="dcan" min="0" max="72" value="' + Math.round((s.min_cancel_notice_minutes || 0) / 60) + '"></label>' +
       '<label class="row-between"><span><b style="font-size:15px;display:block">Confirmar las reservas solas</b><span class="small">Si lo apagás, cada reserva te queda "pendiente" hasta que la confirmes.</span></span><span class="switch"><input type="checkbox" id="dauto"' + (s.auto_confirm ? ' checked' : '') + '><span></span></span></label>' +
       '<label class="row-between"><span><b style="font-size:15px;display:block">Lista de espera automática</b><span class="small">Si alguien cancela, se ofrece el horario a quien quería venir antes.</span></span><span class="switch"><input type="checkbox" id="dlis"' + (s.offers_mode !== 'off' ? ' checked' : '') + '><span></span></span></label>' +
-      '<p class="note err" id="der" hidden></p><button type="submit" class="btn primary sm">Guardar datos</button></form></section>' +
-      '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button><p class="small center">Sesión: ' + esc(P.session ? P.session.user.email : '') + '</p>' +
-      '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button></div>' + nav('negocio');
+      '<p class="note err" id="der" hidden></p><button type="submit" class="btn primary sm">Guardar datos</button></form></section>'];
+
+    if (SEC && secs[SEC]) {
+      html = '<div class="head"><a class="back" href="#/panel/negocio" aria-label="Volver a Ajustes">' + K.BACK + '</a><h1 class="h2" style="font-size:22px">' + secs[SEC][0] + '</h1></div>' +
+        '<div class="pad sec-body" style="padding-top:8px;padding-bottom:16px;gap:16px">' + secs[SEC][1] + '</div>' + nav('negocio');
+    } else {
+      var ab = P.abono;
+      html = '<header class="adm-head"><span class="small">' + esc(s.business_name) + '</span><h1 style="margin:0;font-size:24px">Ajustes</h1></header>' +
+        '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:14px">' + banner(true) +
+        '<div class="tiles">' +
+        tile('pagina', A + 'pagina', 'Tu página y QR', '/' + esc(s.slug)) +
+        tile('diseno', '#/panel/diseno', 'Diseño', 'Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0])) +
+        tile('fotos', A + 'fotos', 'Fotos', (cover ? 'Con portada' : 'Sin portada') + ' · ' + (logo ? 'con logo' : 'sin logo')) +
+        tile('equipo', A + 'equipo', 'Equipo y horarios', nPro + (nPro === 1 ? ' profesional' : ' profesionales') + (conHor ? '' : ' · faltan horarios'), !conHor) +
+        tile('servicios', A + 'servicios', 'Servicios', nSvc ? nSvc + (nSvc === 1 ? ' activo' : ' activos') : 'Cargá tus servicios', !nSvc) +
+        tile('datos', A + 'datos', 'Datos y reglas', 'WhatsApp, dirección, reservas') +
+        tile('avisos', A + 'avisos', 'Avisos', avOn ? 'Activados' : 'Apagados') +
+        tile('abono', A + 'abono', 'Abono', ab ? (ab.vence ? 'Hasta ' + esc(String(ab.vence).split('-').reverse().join('/')) : (ab.estado === 'active' ? 'Permanente' : 'Primer mes gratis')) : 'Ver') +
+        tile('cuenta', A + 'cuenta', 'Cuenta', esc(P.session ? P.session.user.email : '')) +
+        '</div></div>' + nav('negocio');
+    }
     var proBy = function (id) { return eq.profesionales.filter(function (p) { return p.id === id; })[0]; };
     var svcBy = function (id) { return eq.servicios.filter(function (x) { return x.id === id; })[0]; };
     if (H !== location.hash) return; K.render(html, {
@@ -527,7 +570,7 @@
       borrar: function () { sheetBorrar(s); }
     });
     // QR
-    (async function () { try { if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); var q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag(6, 2); } catch (e) { $('#qr').innerHTML = '<span class="small">No se pudo generar el QR. Probá recargar.</span>'; } })();
+    if ($('#qr')) (async function () { try { if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); var q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag(6, 2); } catch (e) { $('#qr').innerHTML = '<span class="small">No se pudo generar el QR. Probá recargar.</span>'; } })();
     bindAvisos();
     $$('[data-actpro]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_profesional', { p_professional_id: i.getAttribute('data-actpro'), p_activo: i.checked }); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
     $$('[data-actsvc]').forEach(function (i) { i.onchange = async function () { try { await rpc('admin_activar_servicio', { p_service_id: i.getAttribute('data-actsvc'), p_activo: i.checked }); toast(i.checked ? 'El servicio vuelve a aparecer.' : 'Servicio en pausa: los clientes no lo ven.'); viewNegocio(); } catch (e) { i.checked = !i.checked; toast(K.errMsg(e)); } }; });
@@ -547,9 +590,9 @@
         toast(file ? 'Foto actualizada. Ya se ve en tu página.' : 'Foto quitada.'); viewNegocio();
       } catch (e) { toast(e.message && /^(Elegí|No pudimos|La imagen)/.test(e.message) ? e.message : K.errMsg(e)); }
     }
-    $('#upC').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'cover'); };
-    $('#upL').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'logo'); };
-    $('#fd').onsubmit = async function (ev) {
+    if ($('#upC')) $('#upC').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'cover'); };
+    if ($('#upL')) $('#upL').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'logo'); };
+    if ($('#fd')) $('#fd').onsubmit = async function (ev) {
       ev.preventDefault();
       var er = $('#der'), dep = $('#ds').value.trim();
       if ($('#dn').value.trim().length < 2) return err(er, 'Escribí el nombre del negocio.');
@@ -949,7 +992,7 @@
       case 'panel':
         if (p[1] === 'nuevo') return viewNuevo();
         if (p[1] === 'avisar') return viewAvisar();
-        if (p[1] === 'negocio') return viewNegocio();
+        if (p[1] === 'negocio' || p[1] === 'ajustes') return viewNegocio();
         if (p[1] === 'diseno') return viewDiseno();
         if (p[1] === 'numeros') return viewNumeros();
         return viewAgenda();

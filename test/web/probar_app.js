@@ -98,6 +98,13 @@ const server = http.createServer((req, res) => {
   console.log('--- Turno a mano');
   await page.click('text=+ Turno a mano'); await page.waitForSelector('#nom');
   await page.fill('#nom', 'Juan Pérez'); await page.fill('#tel', '11 2345 6789');
+  // a última hora del día puede no quedar ningún horario hoy: probamos los días siguientes
+  for (let d = 0; d < 5 && !(await page.locator('#hs .slot').count()); d++) {
+    await page.waitForTimeout(800);
+    if (await page.locator('#hs .slot').count()) break;
+    const f = await page.evaluate((n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }, d + 1);
+    await page.fill('#fe', f); await page.dispatchEvent('#fe', 'change');
+  }
   await page.waitForSelector('#hs .slot'); await page.click('#hs .slot >> nth=0');
   await page.click('#go'); await page.waitForSelector('text=Turno agendado');
   const wa2 = decodeURIComponent(await page.getAttribute('a.btn.wa', 'href'));
@@ -117,24 +124,32 @@ const server = http.createServer((req, res) => {
   }
 
   console.log('--- Mi negocio');
-  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('#qr svg');
+  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('.tiles');
+  check((await page.locator('.tiles .tile').count()) === 9, 'Ajustes: todo ordenado en 9 opciones');
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2), 'Ajustes entra en la pantalla sin bajar');
+  await shot('09-ajustes');
+  await page.click('a.tile[href="#/panel/ajustes/pagina"]'); await page.waitForSelector('#qr svg');
   check(await page.isVisible('text=https://k-len.pages.dev/#/barberia-martin'), 'muestra el enlace del negocio');
   check(await page.isVisible('#qr svg'), 'genera el QR');
+  await page.goto(base + '/#/panel/ajustes/equipo'); await page.waitForSelector('[data-act=ps]');
   await page.click('[data-act=ps][data-p=p-2][data-s=s-3]'); await page.waitForSelector('text=Leo ahora ofrece Barba');
   check(true, 'habilita un servicio a un profesional con un toque');
   await page.click('[data-act=horas][data-p=p-2]'); await page.waitForSelector('.sheet [data-on="1"]');
   await page.uncheck('.sheet [data-on="6"]'); await page.click('.sheet [data-act=corte][data-d="1"]'); await page.click('.sheet [data-act=ok]');
   await page.waitForSelector('text=Horarios guardados.');
   check(await page.evaluate(() => window.__MOCKDB.hours.filter((h) => h.pro === 'p-2' && h.dia === 1).length === 2 && !window.__MOCKDB.hours.some((h) => h.pro === 'p-2' && h.dia === 6)), 'guarda horarios con corte al mediodía y días libres');
+  await page.goto(base + '/#/panel/ajustes/servicios'); await page.waitForSelector('[data-act=addsvc]');
   await page.click('[data-act=addsvc]'); await page.fill('.sheet #sn', 'Lavado'); await page.fill('.sheet #sp', '5000'); await page.click('.sheet [data-act=ok]');
   await page.waitForSelector('text=Lavado ya aparece');
   check(true, 'agrega un servicio con precio y quién lo hace');
+  await page.goto(base + '/#/panel/ajustes/datos'); await page.waitForSelector('#dn');
   await page.fill('#dn', 'Barbería Martín Palermo'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
   check(await page.evaluate(() => window.__MOCKDB.shops[0].business_name === 'Barbería Martín Palermo'), 'guarda los datos del negocio');
   await shot('09-negocio');
 
   console.log('--- Diseño de la página');
-  await page.click('a[href="#/panel/diseno"]'); await page.waitForSelector('.estilo');
+  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('.tiles');
+  await page.click('a.tile[href="#/panel/diseno"]'); await page.waitForSelector('.estilo');
   check((await page.locator('[data-act=est]').count()) === 4, 'el negocio elige entre 4 estilos');
   check((await page.locator('[data-act=mod]').count()) === 10, 'hay 10 modelos listos para elegir');
   await page.click('[data-act=mod][data-i="8"]');
@@ -166,29 +181,29 @@ const server = http.createServer((req, res) => {
     window.KLEN.pushEndpoint = async () => 'https://push.test/1';
     Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true });
   });
-  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-aviso=negocio]');
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/ajustes/avisos'); await page.waitForSelector('[data-aviso=negocio]');
   await page.check('[data-aviso=negocio]'); await page.waitForSelector('text=Avisos activados en este celular.');
   check(await page.evaluate(() => (window.__MOCKDB.pushes || []).includes('https://push.test/1')), 'interruptor: activa los avisos de este celular');
   await page.uncheck('[data-aviso=negocio]'); await page.waitForSelector('text=Avisos desactivados en este celular.');
   check(await page.evaluate(() => !(window.__MOCKDB.pushes || []).includes('https://push.test/1')), 'interruptor: los desactiva');
-  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-aviso=negocio]');
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/ajustes/avisos'); await page.waitForSelector('[data-aviso=negocio]');
   check(!(await page.isChecked('[data-aviso=negocio]')), 'recuerda que están apagados');
 
   console.log('--- Abono');
   await page.evaluate(() => { var d = new Date(); d.setDate(d.getDate() + 3); window.__MOCKDB.shops[0].paid_until = d.toISOString().slice(0, 10); });
-  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('text=Tu abono');
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/ajustes/abono'); await page.waitForSelector('text=Tu abono');
   var pros = await page.evaluate(() => window.__MOCKDB.pros.filter((p) => p.shop === window.__MOCKDB.shops[0].id && p.active).length);
   var esperado = 40000 + 20000 * (pros - 1);
   check((await page.textContent('body')).includes(esperado.toLocaleString('es-AR')), 'el dueño ve su abono: $40.000 + $20.000 por profesional extra (' + pros + ' prof.)');
   check(await page.isVisible('text=Vence el'), 'avisa en Mi negocio cuando faltan pocos días');
   await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head');
   check(await page.isVisible('text=vence en 3 días'), 'y en la agenda, apenas entra');
-  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('text=Tu abono');
+  await page.goto(base + '/#/panel/ajustes/abono'); await page.waitForSelector('text=Tu abono');
   check(await page.isVisible('a[href="https://mpago.la/test"]'), 'botón para pagar con el link de Mercado Pago');
   await shot('10b-abono');
 
   console.log('--- Salir y plataforma');
-  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-act=salir]');
+  await page.goto(base + '/#/panel/ajustes/cuenta'); await page.waitForSelector('[data-act=salir]');
   await page.click('[data-act=salir]'); await page.waitForSelector('#em');
   await page.goto(base + '/#/panel/numeros'); await page.waitForSelector('#em');
   check(true, 'después de salir, Números vuelve a pedir contraseña');
@@ -233,7 +248,7 @@ const server = http.createServer((req, res) => {
   await shot('12-registro-ok');
 
   console.log('--- Eliminar cuenta (requisito de Google Play)');
-  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-act=borrar]');
+  await page.goto(base + '/#/panel/ajustes/cuenta'); await page.waitForSelector('[data-act=borrar]');
   await page.click('[data-act=borrar]'); await page.click('.sheet [data-act=ok]');
   check((await page.textContent('.sheet #ce')).includes('ELIMINAR'), 'pide escribir ELIMINAR');
   await page.fill('.sheet #cf', 'eliminar'); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('text=fueron eliminados');
@@ -249,6 +264,15 @@ const server = http.createServer((req, res) => {
   await shot('13-compu');
   const over = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check(!over, 'nada se sale de la pantalla');
+  await page.goto(base + '/#/entrar'); await page.waitForSelector('#em');
+  await page.fill('#em', 'dueno@ejemplo.com'); await page.fill('#pw', 'clave1234'); await page.click('#go'); await page.waitForSelector('.adm-head');
+  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('.tiles');
+  const anchoPanel = await page.evaluate(() => document.querySelector('#app').getBoundingClientRect().width);
+  check(anchoPanel > 900, 'en la compu el panel usa el ancho de la pantalla');
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2), 'en la compu Ajustes entra sin bajar');
+  await shot('14-compu-ajustes');
+  await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head'); await shot('15-compu-agenda');
+  check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'el panel no se sale de la pantalla');
 
   check(errores.length === 0, 'sin errores de JavaScript' + (errores.length ? ': ' + errores.join(' | ') : ''));
   await browser.close(); server.close();
