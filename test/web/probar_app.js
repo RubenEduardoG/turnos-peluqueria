@@ -179,6 +179,12 @@ const server = http.createServer((req, res) => {
   await page.fill('#em', 'ruben@k-len.com.ar'); await page.fill('#pw', 'clave1234'); await page.click('#go');
   await page.goto(base + '/#/plataforma'); await page.waitForSelector('text=Plataforma');
   check((await page.locator('article.card').count()) >= 1, 'el dueño de K-len ve los negocios');
+  check(await page.isVisible('text=Recién registrados') && (await page.locator('.tb-bar').count()) === 14, 've los recién registrados y la actividad de 14 días');
+  check(await page.isVisible('text=reservas 30 días') && await page.isVisible('text=clientes atendidos'), 've el rendimiento de cada negocio');
+  check(!(await page.textContent('body')).includes('Ana Gómez'), 'no ve nombres de clientes de los negocios');
+  await page.click('[data-act=fil][data-f=pend]'); await page.waitForTimeout(300);
+  check((await page.locator('[data-act=fil][data-f=pend][aria-pressed=true]').count()) === 1, 'filtra los negocios por estado');
+  await page.click('[data-act=fil][data-f=todos]'); await page.waitForTimeout(300);
   await shot('11-plataforma');
   await page.fill('#pb', '45000'); await page.fill('#pa', '15000'); await page.click('[data-act=precios]'); await page.waitForSelector('text=Precios guardados.');
   check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');

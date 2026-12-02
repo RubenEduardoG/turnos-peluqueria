@@ -740,24 +740,72 @@
   // ------------------------------------------------------------------
   // Plataforma (dueño de K-len): aprobar, cobrar el abono y suspender
   // ------------------------------------------------------------------
+  function hace(ts) {
+    if (!ts) return 'nunca';
+    var m = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
+    if (m < 1) return 'recién';
+    if (m < 60) return 'hace ' + m + ' min';
+    var h = Math.round(m / 60); if (h < 24) return 'hace ' + h + ' h';
+    var d = Math.round(h / 24); if (d < 30) return 'hace ' + d + (d === 1 ? ' día' : ' días');
+    var mo = Math.round(d / 30); return 'hace ' + mo + (mo === 1 ? ' mes' : ' meses');
+  }
+  function estadoNeg(x) {
+    if (x.estado === 'pending') return ['Por aprobar', 'warn'];
+    if (x.estado === 'suspended') return ['Suspendido', 'err'];
+    if (!x.activa) return ['Vencido', 'err'];
+    var d = x.vence ? Math.round((new Date(x.vence + 'T12:00:00') - new Date()) / 864e5) : 99;
+    return d <= 7 ? ['Vence pronto', 'warn'] : ['Activo', 'ok'];
+  }
+  var FILTROS = [['todos', 'Todos'], ['pend', 'Por aprobar'], ['act', 'Activos'], ['pronto', 'Vencen pronto'], ['off', 'Vencidos y suspendidos']];
   async function viewPlataforma() {
     var H = location.hash;
     if (!(await guard(true))) return;
     if (!P.me.plataforma) { location.hash = '#/panel'; return; }
     K.setTheme(); K.loading();
-    var list; try { list = await rpc('super_negocios'); } catch (e) { return K.fail(e, '#/'); }
+    var tb; try { tb = await rpc('super_tablero'); } catch (e) { return K.fail(e, '#/'); }
     var cf = {}; try { cf = await rpc('super_config'); } catch (e) {}
-    var pend = list.filter(function (x) { return x.estado === 'pending'; }).length, act = list.filter(function (x) { return x.activa; }).length;
-    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len</span><h1 style="margin:0;font-size:24px">Plataforma</h1><div class="grid3"><div class="stat"><b>' + list.length + '</b><span>negocios</span></div><div class="stat"><b>' + act + '</b><span>activos</span></div><div class="stat"><b>' + pend + '</b><span>por aprobar</span></div></div></header>' +
-      '<div class="pad" style="padding-top:16px;padding-bottom:16px">' + list.map(function (x) {
-        var st = x.estado === 'pending' ? ['Por aprobar', 'warn'] : x.estado === 'suspended' ? ['Suspendido', 'err'] : x.activa ? ['Activo', 'ok'] : ['Vencido', 'err'];
-        return '<article class="card stack"><div class="row-between"><div style="min-width:0"><b style="font-size:16px">' + esc(x.nombre) + '</b><p class="small">/' + esc(x.slug) + ' · ' + esc(x.email_duenio || '') + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
-          '<p class="small">' + (x.abono != null ? '<b>' + K.money(x.abono) + '/mes</b> · ' : '') + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · ' + x.turnos_ultimos_30_dias + ' turnos en 30 días</p>' +
-          '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-m="' + (x.abono || '') + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
-          (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
-          (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
-          '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a></div></article>';
-      }).join('') +
+    var R = tb.resumen || {}, list = tb.negocios || [], serie = tb.serie || [];
+    var fil = P.platFiltro || 'todos';
+    var ver = list.filter(function (x) {
+      var e = estadoNeg(x)[0];
+      return fil === 'todos' || (fil === 'pend' && x.estado === 'pending') || (fil === 'act' && x.activa) ||
+        (fil === 'pronto' && e === 'Vence pronto') || (fil === 'off' && (e === 'Vencido' || e === 'Suspendido'));
+    });
+    var max = Math.max.apply(null, serie.map(function (d) { return d.reservas; }).concat([1]));
+    var dias = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    var barras = serie.map(function (d) {
+      var dt = new Date(d.dia + 'T12:00:00'), h = Math.round(d.reservas / max * 100);
+      return '<div class="tb-bar" title="' + esc(d.dia.split('-').reverse().slice(0, 2).join('/')) + ': ' + d.reservas + ' reservas, ' + d.registros + ' registros">' +
+        '<span class="tb-n">' + (d.reservas || '') + '</span><span class="tb-f" style="height:' + Math.max(Math.round(h * 0.7), d.reservas ? 5 : 2) + '%"></span>' +
+        '<span class="tb-d">' + dias[dt.getDay()] + '</span>' + (d.registros ? '<span class="tb-r" aria-label="' + d.registros + ' registros">+' + d.registros + '</span>' : '<span class="tb-r"></span>') + '</div>';
+    }).join('');
+    var kpi = function (v, l, sub) { return '<div class="kpi"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+    var neg = function (x) {
+      var st = estadoNeg(x), r30 = x.reservas_30d || 0;
+      var online = r30 ? Math.round((x.online_30d || 0) / r30 * 100) + '% online' : 'sin reservas';
+      return '<article class="card stack"><div class="row-between"><div style="min-width:0"><b style="font-size:16px">' + esc(x.nombre) + '</b><p class="small">' + esc((K.RUBROS && K.RUBROS[x.rubro]) || 'Otro') + ' · /' + esc(x.slug) + '</p><p class="small">' + esc(x.email_duenio || '') + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
+        '<div class="grid3 metr"><div><b>' + (x.reservas_7d || 0) + '</b><span>reservas 7 días</span></div><div><b>' + r30 + '</b><span>reservas 30 días</span></div><div><b>' + (x.proximos || 0) + '</b><span>turnos próximos</span></div></div>' +
+        '<p class="small">' + (x.clientes_30d || 0) + ' clientes atendidos · ' + (x.realizados_30d || 0) + ' realizados · ' + (x.ausencias_30d || 0) + ' ausencias · ' + (x.cancelados_30d || 0) + ' cancelados · ' + online + '</p>' +
+        '<p class="small">Última reserva: ' + hace(x.ultima_reserva) + ' · Dueño entró ' + hace(x.ultimo_ingreso) + '</p>' +
+        '<p class="small">' + (x.abono != null ? '<b>' + K.money(x.abono) + '/mes</b> · ' : '') + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · desde ' + esc(String(x.registrada).slice(0, 10).split('-').reverse().join('/')) + '</p>' +
+        '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-m="' + (x.abono || '') + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
+        (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
+        (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
+        '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a></div></article>';
+    };
+    var recientes = (tb.recientes || []).map(function (x) {
+      var st = estadoNeg(list.filter(function (y) { return y.id === x.id; })[0] || x);
+      return '<li class="row-between" style="gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div style="min-width:0"><b>' + esc(x.nombre) + '</b><p class="small">' + esc((K.RUBROS && K.RUBROS[x.rubro]) || 'Otro') + ' · ' + esc(x.email_duenio || '') + ' · ' + hace(x.registrada) + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></li>';
+    }).join('');
+    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len · administración</span><h1 style="margin:0;font-size:24px">Plataforma</h1>' +
+      '<div class="grid2">' + kpi(K.money(R.ingreso_mensual || 0), 'por mes en abonos', (R.activos || 0) + ((R.activos === 1) ? ' negocio activo' : ' negocios activos')) + kpi(R.negocios || 0, 'negocios registrados', '+' + (R.registros_7d || 0) + ' esta semana') +
+      kpi(R.reservas_7d || 0, 'reservas en 7 días', (R.reservas_30d || 0) + ' en 30 días') + kpi(R.clientes_30d || 0, 'clientes atendidos', 'en 30 días') + '</div>' +
+      '<div class="grid3">' + '<div class="stat"><b>' + (R.por_aprobar || 0) + '</b><span>por aprobar</span></div><div class="stat"><b>' + (R.vencen_7_dias || 0) + '</b><span>vencen en 7 días</span></div><div class="stat"><b>' + (R.con_actividad_7d || 0) + '</b><span>con reservas esta semana</span></div></div></header>' +
+      '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px">' +
+      '<section class="card stack"><div class="row-between"><b>Actividad, últimos 14 días</b><span class="small">reservas por día</span></div><div class="tb-bars" role="img" aria-label="Reservas por día en los últimos 14 días">' + barras + '</div><p class="small">El +1, +2 debajo de un día son los negocios nuevos que se registraron ese día.</p></section>' +
+      '<section class="card"><b>Recién registrados</b><ul style="list-style:none;margin:8px 0 0;padding:0">' + (recientes || '<li class="small" style="padding-top:8px">Todavía no se registró ningún negocio.</li>') + '</ul></section>' +
+      '<h2 class="h2" style="margin:8px 0 0">Negocios</h2><div class="chips" role="group" aria-label="Filtrar negocios">' + FILTROS.map(function (f) { return '<button type="button" class="chip sm" data-act="fil" data-f="' + f[0] + '" aria-pressed="' + (fil === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      (ver.length ? ver.map(neg).join('') : '<p class="small">No hay negocios en este filtro.</p>') +
       '<section class="card stack"><b>Dirección de la app</b><span class="small">Se usa en los enlaces que reciben los clientes.</span><label class="field">URL<input type="url" id="au" value="' + esc(cf.app_url || C.APP_URL || '') + '"></label><button type="button" class="btn ghost sm" data-act="cfg">Guardar</button></section>' +
       '<section class="card stack"><b>Precios y cobro</b><span class="small">El primer profesional paga el precio base y cada profesional extra, el adicional.</span>' +
       '<div class="grid2"><label class="field">Precio base<input type="text" inputmode="numeric" id="pb" value="' + esc(cf.base != null ? Math.round(cf.base) : 40000) + '"></label><label class="field">Por profesional extra<input type="text" inputmode="numeric" id="pa" value="' + esc(cf.adicional != null ? Math.round(cf.adicional) : 20000) + '"></label></div>' +
@@ -781,6 +829,7 @@
         var n = function (id) { return +String($(id).value).replace(/\D/g, ''); };
         try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
+      fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
     });

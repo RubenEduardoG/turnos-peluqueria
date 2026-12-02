@@ -424,5 +424,16 @@ update shops set paid_until = (now() at time zone timezone)::date + 3 where slug
 delete from notification_queue where kind = 'abono';
 select t_ok(_avisar_abonos() = 0, 'a 3 días no avisa');
 
+\echo '--- 19. Tablero de la plataforma'
+:SUPER
+select super_tablero() as tb \gset
+select t_ok((:'tb'::jsonb -> 'resumen' ->> 'negocios')::int >= 2, 'el tablero cuenta los negocios');
+select t_ok(jsonb_array_length(:'tb'::jsonb -> 'serie') = 14, 'actividad de los últimos 14 días');
+select t_ok((select (x ->> 'reservas_30d')::int > 0 from jsonb_array_elements(:'tb'::jsonb -> 'negocios') x where x ->> 'slug' = 'negocio-a'), 'muestra el rendimiento de cada negocio');
+select t_ok(jsonb_array_length(:'tb'::jsonb -> 'recientes') between 1 and 6, 'lista los registros recientes');
+select t_ok(:'tb' not ilike '%customer%' and :'tb' not ilike '%telefono%' and :'tb' not ilike '%phone"%' and :'tb' not ilike '%total_cobrado%', 'no trae datos de clientes ni lo que cobra cada negocio');
+:ADMIN
+select t_err('select super_tablero()', 'NO_AUTORIZADO', 'un dueño no ve el tablero de la plataforma');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

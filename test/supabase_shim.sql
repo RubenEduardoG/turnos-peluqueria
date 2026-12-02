@@ -9,7 +9,7 @@ grant usage on schema public to anon, authenticated, service_role;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
 create schema if not exists extensions;
 grant usage on schema extensions to anon, authenticated;
 create function auth.uid() returns uuid language sql stable as $$
