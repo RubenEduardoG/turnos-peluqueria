@@ -5,7 +5,7 @@ window.KLEN_CONFIG = {
   SUPABASE_URL: 'https://TU-PROYECTO.supabase.co',
   SUPABASE_ANON_KEY: 'TU-CLAVE-ANON',
   // Dirección pública de la app, sin barra final (para enlaces y emails)
-  APP_URL: 'https://k-len.com.ar',
+  APP_URL: 'https://k-len.pages.dev',
   // Clave pública VAPID para notificaciones (la privada va sólo en la Edge Function)
   VAPID_PUBLIC_KEY: '',
   // Bucket de Storage con las fotos de los negocios

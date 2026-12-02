@@ -60,18 +60,18 @@ Hecho en Argentina.
 
 **Categoría:** Empresa (Business) · **Etiquetas:** Reservas, Productividad
 **Email de contacto:** [COMPLETAR]
-**Sitio web:** `https://k-len.com.ar/negocios/`
-**Política de privacidad:** `https://k-len.com.ar/#/privacidad`
+**Sitio web:** `https://k-len.pages.dev/negocios/`
+**Política de privacidad:** `https://k-len.pages.dev/#/privacidad`
 
 ## 3. Contenido de la app (Panel → Contenido de la app)
 
 ### Política de privacidad
-`https://k-len.com.ar/#/privacidad`
+`https://k-len.pages.dev/#/privacidad`
 
 ### Acceso a la app
 Elegí **"Toda la funcionalidad o parte de ella está restringida"** y agregá una cuenta para el revisor de Google:
 - Nombre: `Panel del negocio`
-- Usuario: [COMPLETAR, por ejemplo revisor@k-len.com.ar]
+- Usuario: [COMPLETAR, por ejemplo revisor@tuemail.com]
 - Contraseña: [COMPLETAR]
 - Instrucciones: `Abrir la app, tocar "Entrar al panel de mi negocio" e ingresar con el email y la contraseña. Para reservar como cliente no hace falta cuenta: buscar "demo" en el inicio.`
 
@@ -95,7 +95,7 @@ No.
 ### Seguridad de los datos
 - ¿Recopila o comparte datos del usuario? **Sí, recopila**. **No comparte** con terceros.
 - ¿Los datos se cifran en tránsito? **Sí**.
-- ¿Los usuarios pueden pedir que se borren? **Sí** → `https://k-len.com.ar/#/eliminar-cuenta`
+- ¿Los usuarios pueden pedir que se borren? **Sí** → `https://k-len.pages.dev/#/eliminar-cuenta`
 
 | Tipo de dato | ¿Recopila? | Uso | ¿Opcional? |
 |---|---|---|---|
@@ -109,7 +109,7 @@ No.
 Ningún dato se usa para publicidad ni se vende.
 
 ### Eliminación de cuenta
-- URL: `https://k-len.com.ar/#/eliminar-cuenta`
+- URL: `https://k-len.pages.dev/#/eliminar-cuenta`
 - Dentro de la app: Panel → Negocio → "Eliminar mi cuenta y mi negocio".
 
 ### Permisos
@@ -117,7 +117,7 @@ Sólo notificaciones (para avisar reservas y turnos liberados).
 
 ## 4. Empaquetar con PWABuilder
 
-En https://www.pwabuilder.com → poné `https://k-len.com.ar` → **Package for stores → Android → Options**:
+En https://www.pwabuilder.com → poné `https://k-len.pages.dev` → **Package for stores → Android → Options**:
 
 | Opción | Valor |
 |---|---|
@@ -125,12 +125,12 @@ En https://www.pwabuilder.com → poné `https://k-len.com.ar` → **Package for
 | App name | `K-len: turnos online` |
 | Short name / Launcher name | `K-len` |
 | App version | `1.0.0` · Version code `1` |
-| Host | `k-len.com.ar` |
+| Host | `k-len.pages.dev` |
 | Start URL | `/?fuente=app` |
 | Theme color / Status bar | `#1A1530` |
 | Background / Splash color | `#1A1530` |
-| Icon | `https://k-len.com.ar/icons/icon-512.png` |
-| Maskable icon | `https://k-len.com.ar/icons/maskable-512.png` |
+| Icon | `https://k-len.pages.dev/icons/icon-512.png` |
+| Maskable icon | `https://k-len.pages.dev/icons/maskable-512.png` |
 | Display mode | Standalone |
 | Notifications | **Enable** (delegación de notificaciones) |
 | Fallback behavior | Custom Tabs |
@@ -143,7 +143,7 @@ Descargá el zip: trae el `.aab` para subir y un `assetlinks.json`.
 1. Subí el `.aab` a **Pruebas → Prueba cerrada** en Play Console.
 2. En **Configuración → Integridad de la app → Firma de apps**, copiá la **huella SHA-256 del certificado de la clave de firma**.
 3. Abrí `web/.well-known/assetlinks.json` y reemplazá `REEMPLAZAR_CON_LA_HUELLA_SHA256_DE_PLAY_CONSOLE` por esa huella. Si el `assetlinks.json` de PWABuilder trae otra huella, agregala también a la lista (separadas por coma, entre comillas).
-4. Volvé a publicar `web/` en Cloudflare y comprobá que abra `https://k-len.com.ar/.well-known/assetlinks.json`.
+4. Volvé a publicar `web/` en Cloudflare y comprobá que abra `https://k-len.pages.dev/.well-known/assetlinks.json`.
 
 ## 6. Prueba cerrada y producción
 

@@ -14,7 +14,7 @@ import webpush from 'npm:web-push@3';
 
 const SECRETO = Deno.env.get('AVISOS_SECRETO') ?? '';
 webpush.setVapidDetails(
-  Deno.env.get('VAPID_SUBJECT') ?? 'mailto:hola@k-len.com.ar',
+  Deno.env.get('VAPID_SUBJECT') ?? 'mailto:tu-email@ejemplo.com',
   Deno.env.get('VAPID_PUBLIC_KEY') ?? '',
   Deno.env.get('VAPID_PRIVATE_KEY') ?? '',
 );

@@ -118,7 +118,7 @@ const server = http.createServer((req, res) => {
 
   console.log('--- Mi negocio');
   await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('#qr svg');
-  check(await page.isVisible('text=https://k-len.com.ar/#/barberia-martin'), 'muestra el enlace del negocio');
+  check(await page.isVisible('text=https://k-len.pages.dev/#/barberia-martin'), 'muestra el enlace del negocio');
   check(await page.isVisible('#qr svg'), 'genera el QR');
   await page.click('[data-act=ps][data-p=p-2][data-s=s-3]'); await page.waitForSelector('text=Leo ahora ofrece Barba');
   check(true, 'habilita un servicio a un profesional con un toque');

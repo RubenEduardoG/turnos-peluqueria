@@ -22,7 +22,7 @@
     svcs: [{ id: 's-1', shop: 'shop-1', name: 'Corte', duration: 30, price: 9000, active: true, deposit: null, description: null }, { id: 's-2', shop: 'shop-1', name: 'Corte + barba', duration: 45, price: 13000, active: true, deposit: null, description: null }, { id: 's-3', shop: 'shop-1', name: 'Barba', duration: 20, price: 6000, active: true, deposit: null, description: null }],
     hours: [], agenda: [], payments: [], tokens: {}, pushes: [], calls: [],
     tpls: [{ id: 't-1', title: 'Imprevisto', body: 'Hola {nombre}, por un imprevisto no vamos a poder atenderte el {dia} a las {hora}. {enlace}' }, { id: 't-2', title: 'Problema de salud', body: 'Hola {nombre}, por un problema de salud no podemos atenderte el {dia} a las {hora}. {enlace}' }],
-    settings: { app_url: 'https://k-len.com.ar' }, admins: ['u-super']
+    settings: { app_url: 'https://k-len.pages.dev' }, admins: ['u-super']
   };
   [1, 2, 3, 4, 5, 6].forEach(function (d) { DB.hours.push({ pro: 'p-1', dia: d, desde: '09:00', hasta: '20:00' }); DB.hours.push({ pro: 'p-2', dia: d, desde: '09:00', hasta: '13:00' }); });
   DB.hours.push({ pro: 'p-1', dia: 0, desde: '10:00', hasta: '14:00' });
@@ -118,7 +118,7 @@
     admin_cancelar_y_avisar: function (a) {
       var s = needOwner(), af = DB.agenda.filter(function (x) { return x.shop === s.id && x.kind === 'appointment' && /pending|confirmed/.test(x.status) && new Date(x.start) < new Date(a.p_hasta) && new Date(a.p_desde) < new Date(x.end) && (!a.p_professional_id || x.pro === a.p_professional_id); });
       var body = a.p_texto || (DB.tpls.filter(function (t) { return t.id === a.p_plantilla_id; })[0] || {}).body; if (!body) throw 'PLANTILLA_INVALIDA';
-      var list = af.map(function (x, i) { var m = body.replace('{nombre}', x.cliente).replace('{dia}', isoDay(x.start)).replace('{hora}', new Date(x.start).toISOString().slice(11, 16)).replace('{enlace}', a.p_opcion === 'elegir_otro' ? 'Elegí otro horario acá: https://k-len.com.ar/#/' + s.slug + '/turno/xyz' : 'Reservá de nuevo: https://k-len.com.ar/#/' + s.slug); return Object.assign(info(x), { mensaje: m, tiene_push: i === 1, whatsapp_url: 'https://wa.me/' + x.tel + '?text=' + encodeURIComponent(m) }); });
+      var list = af.map(function (x, i) { var m = body.replace('{nombre}', x.cliente).replace('{dia}', isoDay(x.start)).replace('{hora}', new Date(x.start).toISOString().slice(11, 16)).replace('{enlace}', a.p_opcion === 'elegir_otro' ? 'Elegí otro horario acá: https://k-len.pages.dev/#/' + s.slug + '/turno/xyz' : 'Reservá de nuevo: https://k-len.pages.dev/#/' + s.slug); return Object.assign(info(x), { mensaje: m, tiene_push: i === 1, whatsapp_url: 'https://wa.me/' + x.tel + '?text=' + encodeURIComponent(m) }); });
       if (a.p_confirmar) { af.forEach(function (x) { x.status = 'cancelled_by_admin'; }); DB.agenda.push({ id: uid(), shop: s.id, pro: a.p_professional_id || 'p-1', kind: 'block', status: 'active', start: a.p_desde, end: a.p_hasta, motivo: a.p_motivo }); }
       return { vista_previa: !a.p_confirmar, afectados: list };
     },
