@@ -452,5 +452,17 @@ reset role; set role anon;
 select t_err($$select super_negocio('$$ || :'nid' || $$')$$, 'permission denied', 'sin sesión tampoco');
 select t_err('select count(*) from platform_outbox', 'permission denied', 'nadie lee los avisos desde la app');
 
+\echo '--- 21. Habilitado permanente'
+:SUPER
+select super_permanente(:'nid') is not null as x \gset
+select t_ok((select status = 'active' and paid_until is null from shops where id = :'nid'), 'queda activo sin vencimiento');
+select t_ok((super_negocio(:'nid') ->> 'permanente')::boolean and (super_negocio(:'nid') ->> 'activa')::boolean, 'la plataforma lo ve como permanente');
+select t_ok((select (x ->> 'abono')::numeric = 0 from jsonb_array_elements(super_tablero() -> 'negocios') x where x ->> 'id' = :'nid'), 'no cuenta abono');
+select t_ok(jsonb_array_length(negocio_bundle('unas-sol') -> 'servicios') >= 0, 'su página abre');
+select super_permanente(:'nid', false) is not null as x \gset
+select t_ok((select paid_until = (now() at time zone timezone)::date + 30 from shops where id = :'nid'), 'se puede volver al abono normal');
+:ADMIN
+select t_err($$select super_permanente('$$ || :'nid' || $$')$$, 'NO_AUTORIZADO', 'un dueño no se puede hacer permanente');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

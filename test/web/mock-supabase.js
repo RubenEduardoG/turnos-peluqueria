@@ -40,7 +40,7 @@
   function pro(id) { return DB.pros.filter(function (p) { return p.id === id; })[0]; }
   function svc(id) { return DB.svcs.filter(function (p) { return p.id === id; })[0]; }
   function does(p, sid) { return !p.servicios.length || p.servicios.indexOf(sid) !== -1; }
-  function active(s) { return s.status === 'active' && s.paid_until >= today(); }
+  function active(s) { return s.status === 'active' && (!s.paid_until || s.paid_until >= today()); }
   function overlap(proId, a, b, skip) { return DB.agenda.some(function (x) { return x.id !== skip && x.pro === proId && /pending|confirmed|active/.test(x.status) && new Date(x.start) < new Date(b) && new Date(a) < new Date(x.end); }); }
   function slots(shop, sid, proId, day, skip) {
     var s = svc(sid); if (!s) return [];
@@ -156,10 +156,11 @@
     super_negocios: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.shops.map(function (s) { return { id: s.id, slug: s.slug, nombre: s.business_name, email_duenio: 'x@y.com', whatsapp: s.whatsapp_phone, estado: s.status, vence: s.paid_until, activa: active(s), profesionales: 1, servicios: 1, turnos_ultimos_30_dias: 3, registrada: new Date().toISOString(), abono: 40000 }; }); },
     super_tablero: function () {
       if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO';
-      var negs = DB.shops.map(function (s, i) { return { id: s.id, slug: s.slug, nombre: s.business_name, rubro: s.business_type || 'barberia', estado: s.status, activa: active(s), vence: s.paid_until, whatsapp: s.whatsapp_phone, registrada: new Date(Date.now() - (i + 1) * 36e5).toISOString(), abono: 40000, email_duenio: 'x@y.com', ultimo_ingreso: new Date(Date.now() - 2 * 36e5).toISOString(), profesionales: 2, servicios: 4, reservas_7d: 5, reservas_30d: 18, online_30d: 12, realizados_30d: 11, ausencias_30d: 1, cancelados_30d: 2, proximos: 6, clientes_30d: 14, ultima_reserva: new Date(Date.now() - 30 * 6e4).toISOString() }; });
+      var negs = DB.shops.map(function (s, i) { return { id: s.id, slug: s.slug, nombre: s.business_name, rubro: s.business_type || 'barberia', estado: s.status, activa: active(s), vence: s.paid_until, permanente: s.status === 'active' && !s.paid_until, whatsapp: s.whatsapp_phone, registrada: new Date(Date.now() - (i + 1) * 36e5).toISOString(), abono: s.status === 'active' && !s.paid_until ? 0 : 40000, email_duenio: 'x@y.com', ultimo_ingreso: new Date(Date.now() - 2 * 36e5).toISOString(), profesionales: 2, servicios: 4, reservas_7d: 5, reservas_30d: 18, online_30d: 12, realizados_30d: 11, ausencias_30d: 1, cancelados_30d: 2, proximos: 6, clientes_30d: 14, ultima_reserva: new Date(Date.now() - 30 * 6e4).toISOString() }; });
       var serie = []; for (var d = 13; d >= 0; d--) serie.push({ dia: addDays(today(), -d), reservas: (d * 7) % 9, registros: d === 2 ? 1 : 0 });
       return { resumen: { negocios: negs.length, activos: negs.filter(function (x) { return x.activa; }).length, por_aprobar: negs.filter(function (x) { return x.estado === 'pending'; }).length, vencen_7_dias: 0, ingreso_mensual: 40000 * negs.filter(function (x) { return x.activa; }).length, registros_7d: 1, reservas_7d: 5 * negs.length, reservas_30d: 18 * negs.length, clientes_30d: 14 * negs.length, con_actividad_7d: negs.length }, serie: serie, recientes: negs.slice(0, 6), negocios: negs };
     },
+    super_permanente: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; s.status = 'active'; s.paid_until = a.p_activar ? null : addDays(today(), 30); return { permanente: a.p_activar, vence: s.paid_until }; },
     super_negocio: function (a) {
       if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO';
       var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; if (!s) throw 'NEGOCIO_INEXISTENTE';

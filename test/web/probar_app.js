@@ -196,6 +196,10 @@ const server = http.createServer((req, res) => {
   check(await page.evaluate(() => window.__MOCKDB.shops.filter((x) => x.id === 'shop-new')[0].status === 'active'), 'con un toque el negocio queda activo');
   check((await page.getAttribute('text=Avisarle por WhatsApp', 'href')).includes('wa.me/5491133334444'), 'y le avisás por WhatsApp de un toque');
   await page.goto(base + '/#/plataforma'); await page.waitForSelector('[data-act=precios]');
+  await page.click('[data-act=perm][data-id=shop-new]'); await page.click('.sheet [data-act=si]'); await page.waitForSelector('text=quedó habilitado permanente');
+  check(await page.evaluate(() => { var x = window.__MOCKDB.shops.filter((y) => y.id === 'shop-new')[0]; return x.status === 'active' && !x.paid_until; }), 'botón Habilitado permanente: activo sin vencimiento');
+  await page.waitForSelector('text=Habilitado permanente · sin cargo');
+  check(true, 'el tablero lo muestra como permanente y sin cargo');
   await shot('11-plataforma');
   await page.fill('#pb', '45000'); await page.fill('#pa', '15000'); await page.click('[data-act=precios]'); await page.waitForSelector('text=Precios guardados.');
   check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');

@@ -754,6 +754,7 @@
     if (x.estado === 'pending') return ['Por aprobar', 'warn'];
     if (x.estado === 'suspended') return ['Suspendido', 'err'];
     if (!x.activa) return ['Vencido', 'err'];
+    if (x.permanente || (x.estado === 'active' && !x.vence)) return ['Permanente', 'ok'];
     var d = x.vence ? Math.round((new Date(x.vence + 'T12:00:00') - new Date()) / 864e5) : 99;
     return d <= 7 ? ['Vence pronto', 'warn'] : ['Activo', 'ok'];
   }
@@ -788,11 +789,12 @@
         '<div class="grid3 metr"><div><b>' + (x.reservas_7d || 0) + '</b><span>reservas 7 días</span></div><div><b>' + r30 + '</b><span>reservas 30 días</span></div><div><b>' + (x.proximos || 0) + '</b><span>turnos próximos</span></div></div>' +
         '<p class="small">' + (x.clientes_30d || 0) + ' clientes atendidos · ' + (x.realizados_30d || 0) + ' realizados · ' + (x.ausencias_30d || 0) + ' ausencias · ' + (x.cancelados_30d || 0) + ' cancelados · ' + online + '</p>' +
         '<p class="small">Última reserva: ' + hace(x.ultima_reserva) + ' · Dueño entró ' + hace(x.ultimo_ingreso) + '</p>' +
-        '<p class="small">' + (x.abono != null ? '<b>' + K.money(x.abono) + '/mes</b> · ' : '') + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · desde ' + esc(String(x.registrada).slice(0, 10).split('-').reverse().join('/')) + '</p>' +
+        '<p class="small">' + (x.permanente ? '<b>Habilitado permanente · sin cargo</b> · ' : (x.abono != null ? '<b>' + K.money(x.abono) + '/mes</b> · ' : '')) + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · desde ' + esc(String(x.registrada).slice(0, 10).split('-').reverse().join('/')) + '</p>' +
         '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-m="' + (x.abono || '') + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
         (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
         (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
-        '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a></div></article>';
+        '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a>' +
+        '<button type="button" class="mini" style="grid-column:1/-1" data-act="perm" data-id="' + x.id + '" data-on="' + (x.permanente ? '0' : '1') + '" data-n="' + esc(x.nombre) + '">' + (x.permanente ? 'Quitar permanente (vuelve al abono)' : 'Habilitado permanente') + '</button></div></article>';
     };
     var recientes = (tb.recientes || []).map(function (x) {
       var st = estadoNeg(list.filter(function (y) { return y.id === x.id; })[0] || x);
@@ -833,6 +835,14 @@
         try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
       avisos: async function (b) { b.disabled = true; try { var su = await K.pushSubscribe(); await rpc('super_guardar_push', { p_endpoint: su.endpoint, p_p256dh: su.p256dh, p_auth: su.auth }); toast('Listo: te avisamos en este celular.'); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } },
+      perm: function (t) {
+        var id = t.getAttribute('data-id'), on = t.getAttribute('data-on') === '1', nom = t.getAttribute('data-n');
+        K.sheet(on
+          ? '<h2 class="h2">¿Habilitar ' + esc(nom) + ' en forma permanente?</h2><p class="sub">Queda activo sin vencimiento y sin abono. Ideal para tu negocio de prueba o uno que quieras regalar.</p><button type="button" class="btn primary" data-act="si">Habilitar permanente</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>'
+          : '<h2 class="h2">¿Quitar el permanente a ' + esc(nom) + '?</h2><p class="sub">Vuelve al abono normal con un mes activo desde hoy.</p><button type="button" class="btn primary" data-act="si">Quitar permanente</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+          si: async function (b, close) { b.disabled = true; try { await rpc('super_permanente', { p_shop_id: id, p_activar: on }); close(); toast(on ? nom + ' quedó habilitado permanente.' : 'Listo, volvió al abono.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
+        });
+      },
       fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
@@ -867,9 +877,10 @@
         (!n.servicios || !n.con_horarios ? '<p class="small">Podés aceptarlo igual: va a poder recibir turnos cuando termine de cargar servicios y horarios.</p>' : '') +
         '</article>' +
         (listo
-          ? '<p class="note">' + (n.activa ? 'Ya está activo' + (n.vence ? ' hasta el ' + esc(n.vence.split('-').reverse().join('/')) : '') + '.' : 'Este negocio no está activo.') + '</p>' +
+          ? '<p class="note">' + (n.activa ? 'Ya está activo' + (!n.vence ? ', habilitado permanente' : '') + (n.vence ? ' hasta el ' + esc(n.vence.split('-').reverse().join('/')) : '') + '.' : 'Este negocio no está activo.') + '</p>' +
             (n.whatsapp ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(aviso(n.vence ? n.vence.split('-').reverse().join('/') : '')) + '">Avisarle por WhatsApp</a>' : '')
-          : '<button type="button" class="btn primary" data-act="ok" style="min-height:56px;font-size:17px">Aceptar y activar el primer mes</button>') +
+          : '<button type="button" class="btn primary" data-act="ok" style="min-height:56px;font-size:17px">Aceptar y activar el primer mes</button>' +
+            '<button type="button" class="btn ghost" data-act="perm">Habilitado permanente (sin vencimiento)</button>') +
         '<div class="grid2"><a class="btn ghost" href="#/' + esc(n.slug) + '">Ver su página</a><a class="btn ghost" href="#/plataforma">Ir a mi panel</a></div>' +
         (n.estado !== 'suspended' && !listo ? '<button type="button" class="btn ghost sm" style="color:var(--danger)" data-act="no">No aceptar por ahora</button>' : '') +
         '</div>';
@@ -883,6 +894,11 @@
           toast('¡Listo! ' + n.nombre + ' ya está activo.');
           if (H === location.hash) K.render(cuerpo(), acciones);
         } catch (e) { b.disabled = false; b.textContent = 'Aceptar y activar el primer mes'; toast(K.errMsg(e)); }
+      },
+      perm: async function (b) {
+        b.disabled = true;
+        try { await rpc('super_permanente', { p_shop_id: n.id, p_activar: true }); n.estado = 'active'; n.activa = true; n.vence = null; n.permanente = true; toast(n.nombre + ' quedó habilitado permanente.'); if (H === location.hash) K.render(cuerpo(), acciones); }
+        catch (e) { b.disabled = false; toast(K.errMsg(e)); }
       },
       no: function () {
         K.sheet('<h2 class="h2">¿No aceptar ' + esc(n.nombre) + '?</h2><p class="sub">Queda suspendido: no aparece en el buscador y nadie puede reservar. Podés activarlo más adelante desde el tablero.</p><button type="button" class="btn danger" data-act="si">No aceptar</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
