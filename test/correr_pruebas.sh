@@ -14,7 +14,7 @@ export PGOPTIONS="-c search_path=public,extensions"
 $P -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $P -d "$DB" -f test/supabase_shim.sql
 for f in sql/*.sql; do
-  case "$f" in sql/004_*|sql/009_*|sql/012_*) continue ;; esac
+  case "$f" in sql/004_*|sql/009_*|sql/012_*|sql/demo_*) continue ;; esac
   $P -d "$DB" -f "$f"
 done
 $P -d "$DB" -f test/pruebas.sql
