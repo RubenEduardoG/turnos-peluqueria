@@ -398,5 +398,31 @@ select t_ok(exists (select 1 from shops where slug = 'negocio-a'), 'los otros ne
 :ANON
 select t_err('select eliminar_mi_cuenta(''ELIMINAR'')', 'permission denied', 'sin sesión no se puede');
 
+\echo '--- 18. Abono por profesional y avisos de vencimiento'
+:ADMIN
+select mi_abono() as ab \gset
+select t_ok((:'ab'::jsonb ->> 'monto')::numeric = 40000 + 20000 * ((:'ab'::jsonb ->> 'profesionales')::int - 1),
+            'el abono es $40.000 el primero + $20.000 por cada profesional extra');
+select t_ok((:'ab'::jsonb ->> 'dias_restantes') is not null, 'el dueño ve cuántos días le quedan');
+:PROF2
+select t_err('select mi_abono()', 'NO_AUTORIZADO', 'un profesional no ve el abono');
+:ADMIN
+select t_err('select super_precios(1, 1, null, null)', 'NO_AUTORIZADO', 'un dueño no cambia los precios');
+:SUPER
+select super_precios(30000, 15000, 'https://mpago.la/abc', '+54 9 11 5555-1234') is not null as x \gset
+select t_ok((super_config() ->> 'contacto_whatsapp') = '+5491155551234' and (super_config() ->> 'base')::numeric = 30000, 'la plataforma guarda precios y contacto');
+select t_ok((select abono from super_negocios() where slug = 'negocio-a') = 30000 + 15000 * ((select profesionales from super_negocios() where slug = 'negocio-a') - 1),
+            'la plataforma ve cuánto paga cada negocio');
+select t_err('select super_precios(-1, 0, null, null)', 'PRECIO_INVALIDO', 'precio negativo');
+select super_precios(40000, 20000, null, null) is not null as x \gset
+:ROOT
+update shops set paid_until = (now() at time zone timezone)::date + 5 where slug = 'negocio-a';
+select t_ok(_avisar_abonos() >= 1, 'avisa 5 días antes del vencimiento');
+select t_ok((select count(*) from notification_queue where kind = 'abono' and to_admin and body like '%$%') >= 1, 'el aviso dice el monto');
+select t_ok(_avisar_abonos() = 0, 'no repite el aviso el mismo día');
+update shops set paid_until = (now() at time zone timezone)::date + 3 where slug = 'negocio-a';
+delete from notification_queue where kind = 'abono';
+select t_ok(_avisar_abonos() = 0, 'a 3 días no avisa');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

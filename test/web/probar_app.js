@@ -158,6 +158,19 @@ const server = http.createServer((req, res) => {
   check((await page.locator('.bars span').count()) === 30, 'gráfico por día del mes');
   await shot('10-numeros');
 
+  console.log('--- Abono');
+  await page.evaluate(() => { var d = new Date(); d.setDate(d.getDate() + 3); window.__MOCKDB.shops[0].paid_until = d.toISOString().slice(0, 10); });
+  await page.goto(base + '/#/panel/agenda'); await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('text=Tu abono');
+  var pros = await page.evaluate(() => window.__MOCKDB.pros.filter((p) => p.shop === window.__MOCKDB.shops[0].id && p.active).length);
+  var esperado = 40000 + 20000 * (pros - 1);
+  check((await page.textContent('body')).includes(esperado.toLocaleString('es-AR')), 'el dueño ve su abono: $40.000 + $20.000 por profesional extra (' + pros + ' prof.)');
+  check(await page.isVisible('text=Vence el'), 'avisa en Mi negocio cuando faltan pocos días');
+  await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head');
+  check(await page.isVisible('text=vence en 3 días'), 'y en la agenda, apenas entra');
+  await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('text=Tu abono');
+  check(await page.isVisible('a[href="https://mpago.la/test"]'), 'botón para pagar con el link de Mercado Pago');
+  await shot('10b-abono');
+
   console.log('--- Salir y plataforma');
   await page.goto(base + '/#/panel/negocio'); await page.waitForSelector('[data-act=salir]');
   await page.click('[data-act=salir]'); await page.waitForSelector('#em');
@@ -167,6 +180,8 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/plataforma'); await page.waitForSelector('text=Plataforma');
   check((await page.locator('article.card').count()) >= 1, 'el dueño de K-len ve los negocios');
   await shot('11-plataforma');
+  await page.fill('#pb', '45000'); await page.fill('#pa', '15000'); await page.click('[data-act=precios]'); await page.waitForSelector('text=Precios guardados.');
+  check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');
 
   console.log('--- Registro de un negocio nuevo');
   await page.evaluate(() => window.KLEN.sb.auth.signOut());

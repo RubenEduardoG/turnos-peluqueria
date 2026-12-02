@@ -52,6 +52,7 @@
     TURNO_AUN_NO_EMPEZO: 'Ese turno todavía no empezó.',
     MEDIO_INVALIDO: 'Elegí cómo pagó.',
     MONTO_INVALIDO: 'Revisá el monto.',
+    PRECIO_INVALIDO: 'Revisá los precios.',
     ELEGI_AL_MENOS_UN_SERVICIO: 'Elegí al menos un servicio.',
     ELEGI_AL_MENOS_UN_PROFESIONAL: 'Elegí al menos un profesional.',
     DEBE_QUEDAR_UN_PROFESIONAL: 'Tiene que quedar al menos un profesional activo.',

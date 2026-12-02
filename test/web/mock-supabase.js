@@ -22,7 +22,7 @@
     svcs: [{ id: 's-1', shop: 'shop-1', name: 'Corte', duration: 30, price: 9000, active: true, deposit: null, description: null }, { id: 's-2', shop: 'shop-1', name: 'Corte + barba', duration: 45, price: 13000, active: true, deposit: null, description: null }, { id: 's-3', shop: 'shop-1', name: 'Barba', duration: 20, price: 6000, active: true, deposit: null, description: null }],
     hours: [], agenda: [], payments: [], tokens: {}, pushes: [], calls: [],
     tpls: [{ id: 't-1', title: 'Imprevisto', body: 'Hola {nombre}, por un imprevisto no vamos a poder atenderte el {dia} a las {hora}. {enlace}' }, { id: 't-2', title: 'Problema de salud', body: 'Hola {nombre}, por un problema de salud no podemos atenderte el {dia} a las {hora}. {enlace}' }],
-    settings: { app_url: 'https://k-len.pages.dev' }, admins: ['u-super']
+    settings: { app_url: 'https://k-len.pages.dev', base: 40000, adicional: 20000, pago_link: 'https://mpago.la/test', contacto_whatsapp: '+5491155551234' }, admins: ['u-super']
   };
   [1, 2, 3, 4, 5, 6].forEach(function (d) { DB.hours.push({ pro: 'p-1', dia: d, desde: '09:00', hasta: '20:00' }); DB.hours.push({ pro: 'p-2', dia: d, desde: '09:00', hasta: '13:00' }); });
   DB.hours.push({ pro: 'p-1', dia: 0, desde: '10:00', hasta: '14:00' });
@@ -88,6 +88,13 @@
     reprogramar_turno: function (a) { var ap = DB.agenda.filter(function (x) { return x.id === DB.tokens[a.p_token]; })[0]; var dur = new Date(ap.end) - new Date(ap.start); ap.start = a.p_nuevo_inicio; ap.end = new Date(new Date(ap.start).getTime() + dur).toISOString(); return { inicio: ap.start, fin: ap.end }; },
     registrar_push: function () { return { ok: true }; },
     preferencia_adelanto: function (a) { var ap = DB.agenda.filter(function (x) { return x.id === DB.tokens[a.p_token]; })[0]; ap.wants = a.p_activar; return { avisar_antes: ap.wants }; },
+    mi_abono: function () {
+      var s = myShop(); if (!s) throw 'NO_AUTORIZADO'; var n = Math.max(1, DB.pros.filter(function (p) { return p.shop === s.id && p.active; }).length);
+      var dias = s.paid_until ? Math.round((new Date(s.paid_until) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) : null;
+      return { profesionales: n, base: DB.settings.base, adicional: DB.settings.adicional, monto: DB.settings.base + DB.settings.adicional * (n - 1), estado: s.status, vence: s.paid_until, dias_restantes: dias, pago_link: DB.settings.pago_link, contacto_whatsapp: DB.settings.contacto_whatsapp };
+    },
+    super_config: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.settings; },
+    super_precios: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; DB.settings.base = a.p_base; DB.settings.adicional = a.p_adicional; DB.settings.pago_link = a.p_pago_link; DB.settings.contacto_whatsapp = a.p_whatsapp; return { base: a.p_base }; },
     mi_negocio: function () {
       var u = me(); if (!u) throw 'NO_AUTORIZADO'; var s = myShop(), plat = DB.admins.indexOf(u.id) !== -1;
       if (!s) return { rol: plat ? 'plataforma' : null, negocio: null, plataforma: plat };
@@ -146,7 +153,7 @@
         por_dia: Object.keys(byDay).map(function (d) { return { dia: d, total: byDay[d] }; }), realizados: 3, sin_cobrar: 1, sin_cobrar_estimado: 9000, ausencias: 1,
         periodo_anterior_total: DB.payments.filter(function (p) { return p.day >= prevFrom && p.day < a.p_desde; }).reduce(function (t, p) { return t + p.amount; }, 0) };
     },
-    super_negocios: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.shops.map(function (s) { return { id: s.id, slug: s.slug, nombre: s.business_name, email_duenio: 'x@y.com', whatsapp: s.whatsapp_phone, estado: s.status, vence: s.paid_until, activa: active(s), profesionales: 1, servicios: 1, turnos_ultimos_30_dias: 3, registrada: new Date().toISOString() }; }); },
+    super_negocios: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.shops.map(function (s) { return { id: s.id, slug: s.slug, nombre: s.business_name, email_duenio: 'x@y.com', whatsapp: s.whatsapp_phone, estado: s.status, vence: s.paid_until, activa: active(s), profesionales: 1, servicios: 1, turnos_ultimos_30_dias: 3, registrada: new Date().toISOString(), abono: 40000 }; }); },
     super_activar: function (a) { var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; s.status = 'active'; s.paid_until = addDays(today(), 30); return { slug: s.slug, estado: 'active', vence: s.paid_until }; },
     super_suspender: function (a) { DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0].status = 'suspended'; return { estado: 'suspended' }; },
     eliminar_mi_cuenta: function (a) { if (a.p_confirmacion !== 'ELIMINAR') throw 'FALTA_CONFIRMACION'; var u = me(), s = myShop(); if (s) { DB.shops = DB.shops.filter(function (x) { return x !== s; }); } DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); return { ok: true, negocio_eliminado: !!s }; },

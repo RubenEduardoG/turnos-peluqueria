@@ -31,6 +31,9 @@
       else { location.hash = '#/registro'; return false; }
     }
     K.setTheme(shop().color_primary, shop().color_ink);
+    if (owner() && (!P.abono || Date.now() - P.abonoT > 600000)) {
+      try { P.abono = await rpc('mi_abono'); P.abonoT = Date.now(); } catch (e) { P.abono = null; }
+    }
     return true;
   }
   async function crearNegocio(d) {
@@ -92,7 +95,7 @@
     if (ses) { try { await loadMe(true); } catch (e) { /* sigue */ } if (shop()) { location.hash = '#/panel'; return; } }
     var pend = K.store.get('registro', {});
     if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + K.BACK + '</a><span class="step">Registrá tu negocio</span></div>' +
-      '<form class="pad bottom" id="f" novalidate><h1 class="h1">Tu agenda online en 5 minutos</h1><p class="sub">Primer mes gratis. Después, un abono mensual.</p>' +
+      '<form class="pad bottom" id="f" novalidate><h1 class="h1">Tu agenda online en 5 minutos</h1><p class="sub">Primer mes gratis. Después, $40.000 por mes, y $20.000 por cada profesional extra.</p>' +
       '<label class="field">Nombre del negocio<input type="text" id="nom" maxlength="80" required value="' + esc(pend.nombre || '') + '"></label>' +
       '<label class="field">Rubro<select id="rub">' + rubroOpts(pend.rubro || 'otro') + '</select></label>' +
       '<label class="field">Tu dirección en K-len<input type="text" id="slug" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(pend.slug || '') + '"><span class="hint" id="slugv"></span></label>' +
@@ -151,12 +154,32 @@
     if (P.me && P.me.plataforma) t.push(['plataforma', '#/plataforma', 'Plataforma']);
     return '<nav class="nav" aria-label="Secciones del panel">' + t.map(function (x) { return '<a href="' + x[1] + '"' + (cur === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + '</a>'; }).join('') + '</nav>';
   }
-  function banner() {
+  function banner(sinAbono) {
     var s = shop(); if (!s) return '';
     if (s.status === 'pending') return '<p class="note warn">Tu negocio está <b>esperando aprobación</b>. Mientras tanto cargá tus servicios y horarios; te avisamos cuando esté activo.</p>';
     if (s.status === 'suspended') return '<p class="note err">Tu negocio está <b>suspendido</b>: tus clientes no pueden reservar. Escribinos para reactivarlo.</p>';
-    if (!s.activa) return '<p class="note err">Tu abono venció' + (s.paid_until ? ' el ' + esc(s.paid_until.split('-').reverse().join('/')) : '') + '. Tus clientes no pueden reservar hasta que lo renueves.</p>';
+    if (!s.activa) return '<div class="note err stack" style="gap:10px"><span>Tu abono venció' + (s.paid_until ? ' el ' + esc(s.paid_until.split('-').reverse().join('/')) : '') + '. Tus clientes no pueden reservar hasta que lo renueves.</span>' + pagarBtns() + '</div>';
+    var a = P.abono;
+    if (!sinAbono && a && a.dias_restantes != null && a.dias_restantes <= 5) {
+      var cuando = a.dias_restantes === 0 ? 'vence hoy' : a.dias_restantes === 1 ? 'vence mañana' : 'vence en ' + a.dias_restantes + ' días';
+      return '<div class="note warn stack" style="gap:10px"><span>Tu abono <b>' + cuando + '</b>: ' + K.money(a.monto) + ' por ' + a.profesionales + (a.profesionales === 1 ? ' profesional' : ' profesionales') + '.</span>' + pagarBtns() + '</div>';
+    }
     return '';
+  }
+  function pagarBtns() {
+    var a = P.abono; if (!a) return '';
+    var b = '';
+    if (a.pago_link) b += '<a class="btn primary sm" href="' + esc(a.pago_link) + '" target="_blank" rel="noopener">Pagar ' + K.money(a.monto) + '</a>';
+    if (a.contacto_whatsapp) b += '<a class="btn ghost sm" href="' + esc(K.waLink(a.contacto_whatsapp, 'Hola! Ya pagué el abono de K-len de ' + shop().business_name + ' (' + K.money(a.monto) + '). Te paso el comprobante.')) + '" target="_blank" rel="noopener">Avisar que pagué</a>';
+    return b ? '<div class="grid2">' + b + '</div>' : '';
+  }
+  function abonoCard() {
+    var a = P.abono; if (!a) return '';
+    var v = a.vence ? esc(String(a.vence).split('-').reverse().join('/')) : null;
+    return '<section class="card stack"><div class="row-between"><b>Tu abono</b><b>' + K.money(a.monto) + '<span class="small"> /mes</span></b></div>' +
+      '<p class="small">' + K.money(a.base) + ' el primer profesional' + (a.profesionales > 1 ? ' + ' + (a.profesionales - 1) + ' × ' + K.money(a.adicional) + ' por los demás' : '. Cada profesional extra suma ' + K.money(a.adicional) + '.') + '</p>' +
+      (a.estado === 'pending' ? '<p class="small">Tu primer mes es gratis: arranca cuando aprobemos tu negocio.</p>' : v ? '<p class="small">' + (a.dias_restantes < 0 ? 'Venció el ' + v + '.' : a.dias_restantes <= 5 ? '<b style="color:var(--danger)">Vence el ' + v + '.</b>' : 'Pagado hasta el ' + v + '.') + '</p>' : '') +
+      pagarBtns() + '</section>';
   }
   async function equipo(force) { if (!P.equipo || force) P.equipo = await rpc('equipo_y_servicios'); return P.equipo; }
 
@@ -403,11 +426,12 @@
   }
   async function viewNegocio() {
     var H = location.hash;
+    P.abonoT = 0; // siempre al día: cambia si se suman o se apagan profesionales
     if (!(await guard()) || !owner()) { if (P.me) location.hash = '#/panel'; return; }
     K.loading();
     var eq; try { await loadMe(true); eq = await equipo(true); } catch (e) { return K.fail(e, '#/panel'); }
     var s = shop(), url = K.link(s.slug), cover = K.photoUrl(s.cover_path), logo = K.photoUrl(s.logo_path);
-    var html = '<header class="adm-head"><span class="small">Panel</span><h1 style="margin:0;font-size:24px">Mi negocio</h1></header><div class="pad" style="padding-top:16px;padding-bottom:16px;gap:20px">' + banner() +
+    var html = '<header class="adm-head"><span class="small">Panel</span><h1 style="margin:0;font-size:24px">Mi negocio</h1></header><div class="pad" style="padding-top:16px;padding-bottom:16px;gap:20px">' + banner(true) + abonoCard() +
       '<section class="card stack"><b>Tu enlace para clientes</b><a href="' + esc(url) + '" target="_blank" rel="noopener" style="word-break:break-all;font-weight:600">' + esc(url) + '</a>' +
       '<div class="grid2"><button type="button" class="btn ghost sm" data-act="copiar">Copiar</button><button type="button" class="btn ghost sm" data-act="compartir">Compartir</button></div>' +
       '<div class="qr" id="qr"><span class="small">Generando QR…</span></div><button type="button" class="btn outline sm" data-act="qrpng">Descargar QR para imprimir</button>' +
@@ -722,23 +746,28 @@
     if (!P.me.plataforma) { location.hash = '#/panel'; return; }
     K.setTheme(); K.loading();
     var list; try { list = await rpc('super_negocios'); } catch (e) { return K.fail(e, '#/'); }
-    var cfg = await sb.from('platform_settings').select('app_url').maybeSingle();
+    var cf = {}; try { cf = await rpc('super_config'); } catch (e) {}
     var pend = list.filter(function (x) { return x.estado === 'pending'; }).length, act = list.filter(function (x) { return x.activa; }).length;
     if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len</span><h1 style="margin:0;font-size:24px">Plataforma</h1><div class="grid3"><div class="stat"><b>' + list.length + '</b><span>negocios</span></div><div class="stat"><b>' + act + '</b><span>activos</span></div><div class="stat"><b>' + pend + '</b><span>por aprobar</span></div></div></header>' +
       '<div class="pad" style="padding-top:16px;padding-bottom:16px">' + list.map(function (x) {
         var st = x.estado === 'pending' ? ['Por aprobar', 'warn'] : x.estado === 'suspended' ? ['Suspendido', 'err'] : x.activa ? ['Activo', 'ok'] : ['Vencido', 'err'];
         return '<article class="card stack"><div class="row-between"><div style="min-width:0"><b style="font-size:16px">' + esc(x.nombre) + '</b><p class="small">/' + esc(x.slug) + ' · ' + esc(x.email_duenio || '') + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
-          '<p class="small">' + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · ' + x.turnos_ultimos_30_dias + ' turnos en 30 días</p>' +
-          '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
+          '<p class="small">' + (x.abono != null ? '<b>' + K.money(x.abono) + '/mes</b> · ' : '') + (x.vence ? 'Vence: ' + esc(x.vence.split('-').reverse().join('/')) + ' · ' : '') + x.profesionales + ' prof. · ' + x.servicios + ' servicios · ' + x.turnos_ultimos_30_dias + ' turnos en 30 días</p>' +
+          '<div class="grid2"><button type="button" class="mini" style="background:var(--accent);color:#fff;border-color:var(--accent)" data-act="act" data-id="' + x.id + '" data-m="' + (x.abono || '') + '" data-n="' + esc(x.nombre) + '">' + (x.estado === 'pending' ? 'Aprobar y activar' : 'Renovar 1 mes') + '</button>' +
           (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
           (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
           '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a></div></article>';
       }).join('') +
-      '<section class="card stack"><b>Dirección de la app</b><span class="small">Se usa en los enlaces que reciben los clientes.</span><label class="field">URL<input type="url" id="au" value="' + esc((cfg.data && cfg.data.app_url) || C.APP_URL || '') + '"></label><button type="button" class="btn ghost sm" data-act="cfg">Guardar</button></section>' +
+      '<section class="card stack"><b>Dirección de la app</b><span class="small">Se usa en los enlaces que reciben los clientes.</span><label class="field">URL<input type="url" id="au" value="' + esc(cf.app_url || C.APP_URL || '') + '"></label><button type="button" class="btn ghost sm" data-act="cfg">Guardar</button></section>' +
+      '<section class="card stack"><b>Precios y cobro</b><span class="small">El primer profesional paga el precio base y cada profesional extra, el adicional.</span>' +
+      '<div class="grid2"><label class="field">Precio base<input type="text" inputmode="numeric" id="pb" value="' + esc(cf.base != null ? Math.round(cf.base) : 40000) + '"></label><label class="field">Por profesional extra<input type="text" inputmode="numeric" id="pa" value="' + esc(cf.adicional != null ? Math.round(cf.adicional) : 20000) + '"></label></div>' +
+      '<label class="field">Link de pago (Mercado Pago)<input type="url" id="pl" placeholder="https://mpago.la/..." value="' + esc(cf.pago_link || '') + '"></label>' +
+      '<label class="field">Tu WhatsApp para comprobantes<input type="tel" id="pw2" placeholder="+54 9 11 ..." value="' + esc(cf.contacto_whatsapp || '') + '"></label>' +
+      '<button type="button" class="btn ghost sm" data-act="precios">Guardar precios</button></section>' +
       (shop() ? '' : '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button>') + '</div>' + nav('plataforma'), {
       act: function (t) {
         var id = t.getAttribute('data-id');
-        K.sheet('<h2 class="h2">Activar ' + esc(t.getAttribute('data-n')) + '</h2><p class="small">Suma un mes desde hoy o desde el vencimiento, lo que sea más tarde.</p><label class="field">Monto cobrado (opcional)<input type="text" inputmode="numeric" id="am"></label><label class="field">Nota (opcional)<input type="text" id="an" placeholder="Ej.: transferencia"></label><button type="button" class="btn primary" data-act="ok">Activar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+        K.sheet('<h2 class="h2">Activar ' + esc(t.getAttribute('data-n')) + '</h2><p class="small">Suma un mes desde hoy o desde el vencimiento, lo que sea más tarde.</p><label class="field">Monto cobrado (opcional)<input type="text" inputmode="numeric" id="am" value="' + esc(String(Math.round(+t.getAttribute('data-m') || 0) || '')) + '"></label><label class="field">Nota (opcional)<input type="text" id="an" placeholder="Ej.: transferencia"></label><button type="button" class="btn primary" data-act="ok">Activar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
           ok: async function (b, close, bg) { b.disabled = true; try { var r = await rpc('super_activar', { p_shop_id: id, p_hasta: null, p_monto: +String(bg.querySelector('#am').value).replace(/\D/g, '') || null, p_nota: bg.querySelector('#an').value.trim() || null }); close(); toast('Activo hasta ' + String(r.vence).split('-').reverse().join('/') + '.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
         });
       },
@@ -747,6 +776,10 @@
         K.sheet('<h2 class="h2">¿Suspender ' + esc(t.getAttribute('data-n')) + '?</h2><p class="sub">Sus clientes no van a poder reservar. Sus datos se conservan.</p><button type="button" class="btn danger" data-act="ok">Suspender</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
           ok: async function (b, close) { b.disabled = true; try { await rpc('super_suspender', { p_shop_id: id }); close(); toast('Negocio suspendido.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
         });
+      },
+      precios: async function () {
+        var n = function (id) { return +String($(id).value).replace(/\D/g, ''); };
+        try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }

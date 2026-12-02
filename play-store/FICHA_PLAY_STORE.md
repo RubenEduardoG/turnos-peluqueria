@@ -48,7 +48,7 @@ PARA NEGOCIOS
 • Cobrá al terminar cada turno (efectivo, transferencia, Mercado Pago, tarjeta) y mirá cuánta plata entró en el día, la semana o el mes.
 • Panel protegido con email y contraseña.
 
-Primer mes gratis para negocios. Después, $40.000 por mes por cada profesional, en pesos y sin comisiones por turno.
+Primer mes gratis para negocios. Después, $40.000 por mes con un profesional incluido y $20.000 por cada profesional extra, en pesos y sin comisiones por turno.
 
 Hecho en Argentina.
 ```
