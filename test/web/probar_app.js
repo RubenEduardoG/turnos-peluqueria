@@ -185,6 +185,17 @@ const server = http.createServer((req, res) => {
   await page.click('[data-act=fil][data-f=pend]'); await page.waitForTimeout(300);
   check((await page.locator('[data-act=fil][data-f=pend][aria-pressed=true]').count()) === 1, 'filtra los negocios por estado');
   await page.click('[data-act=fil][data-f=todos]'); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__MOCKDB.shops.push({ id: 'shop-new', slug: 'unas-sol', business_name: 'Uñas Sol', business_type: 'unas', status: 'pending', paid_until: null, whatsapp_phone: '5491133334444' }); });
+  await page.goto(base + '/#/plataforma/aprobar/x'); await page.goto(base + '/#/plataforma');
+  await page.waitForSelector('text=espera tu aprobación');
+  check(true, 'el tablero avisa arriba cuando un negocio espera aprobación');
+  await page.click('text=Ver y aceptar'); await page.waitForSelector('[data-act=ok]');
+  check(await page.isVisible('text=Todavía no cargó horarios') && await page.isVisible('text=nuevo@negocio.com'), 'la pantalla de aceptar muestra el negocio y qué le falta');
+  await shot('11b-aprobar');
+  await page.click('[data-act=ok]'); await page.waitForSelector('text=Avisarle por WhatsApp');
+  check(await page.evaluate(() => window.__MOCKDB.shops.filter((x) => x.id === 'shop-new')[0].status === 'active'), 'con un toque el negocio queda activo');
+  check((await page.getAttribute('text=Avisarle por WhatsApp', 'href')).includes('wa.me/5491133334444'), 'y le avisás por WhatsApp de un toque');
+  await page.goto(base + '/#/plataforma'); await page.waitForSelector('[data-act=precios]');
   await shot('11-plataforma');
   await page.fill('#pb', '45000'); await page.fill('#pa', '15000'); await page.click('[data-act=precios]'); await page.waitForSelector('text=Precios guardados.');
   check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');

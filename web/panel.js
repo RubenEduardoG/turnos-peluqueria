@@ -802,6 +802,8 @@
       kpi(R.reservas_7d || 0, 'reservas en 7 días', (R.reservas_30d || 0) + ' en 30 días') + kpi(R.clientes_30d || 0, 'clientes atendidos', 'en 30 días') + '</div>' +
       '<div class="grid3">' + '<div class="stat"><b>' + (R.por_aprobar || 0) + '</b><span>por aprobar</span></div><div class="stat"><b>' + (R.vencen_7_dias || 0) + '</b><span>vencen en 7 días</span></div><div class="stat"><b>' + (R.con_actividad_7d || 0) + '</b><span>con reservas esta semana</span></div></div></header>' +
       '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px">' +
+      list.filter(function (x) { return x.estado === 'pending'; }).map(function (x) { return '<a class="note warn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;color:inherit" href="#/plataforma/aprobar/' + x.id + '"><span><b>' + esc(x.nombre) + '</b> espera tu aprobación</span><b>Ver y aceptar →</b></a>'; }).join('') +
+      (C.VAPID_PUBLIC_KEY && K.pushSupported && K.pushSupported() ? '<button type="button" class="btn ghost sm" data-act="avisos">Avisarme en este celular cuando se registre alguien</button>' : '') +
       '<section class="card stack"><div class="row-between"><b>Actividad, últimos 14 días</b><span class="small">reservas por día</span></div><div class="tb-bars" role="img" aria-label="Reservas por día en los últimos 14 días">' + barras + '</div><p class="small">El +1, +2 debajo de un día son los negocios nuevos que se registraron ese día.</p></section>' +
       '<section class="card"><b>Recién registrados</b><ul style="list-style:none;margin:8px 0 0;padding:0">' + (recientes || '<li class="small" style="padding-top:8px">Todavía no se registró ningún negocio.</li>') + '</ul></section>' +
       '<h2 class="h2" style="margin:8px 0 0">Negocios</h2><div class="chips" role="group" aria-label="Filtrar negocios">' + FILTROS.map(function (f) { return '<button type="button" class="chip sm" data-act="fil" data-f="' + f[0] + '" aria-pressed="' + (fil === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
@@ -829,10 +831,66 @@
         var n = function (id) { return +String($(id).value).replace(/\D/g, ''); };
         try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
+      avisos: async function (b) { b.disabled = true; try { var su = await K.pushSubscribe(); await rpc('super_guardar_push', { p_endpoint: su.endpoint, p_p256dh: su.p256dh, p_auth: su.auth }); toast('Listo: te avisamos en este celular.'); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } },
       fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
     });
+  }
+
+
+  // Pantalla del enlace del aviso: aceptar un negocio nuevo con un toque
+  async function viewAprobar(id) {
+    var H = location.hash;
+    if (!(await guard(true))) return;
+    if (!P.me.plataforma) { location.hash = '#/panel'; return; }
+    K.setTheme(); K.loading();
+    var n; try { n = await rpc('super_negocio', { p_shop_id: id }); } catch (e) { return K.fail(e, '#/plataforma'); }
+    var rubro = (K.RUBROS && K.RUBROS[n.rubro]) || 'Otro';
+    var ok = '<span style="color:var(--accent-dark);font-weight:700">✓</span>', no = '<span style="color:var(--warn-ink);font-weight:700">•</span>';
+    var link = (C.APP_URL || location.origin) + '/#/' + n.slug;
+    var aviso = function (vence) {
+      return K.waLink(n.whatsapp, '¡Hola! Ya está activo tu negocio ' + n.nombre + ' en K-len' + (vence ? ', con el primer mes gratis hasta el ' + vence : '') + '. Tus clientes ya pueden reservar acá: ' + link + ' . Cualquier duda, escribime.');
+    };
+    var cuerpo = function () {
+      var st = estadoNeg(n);
+      var listo = n.estado !== 'pending';
+      return '<header class="adm-head"><a class="small" href="#/plataforma" style="color:#CFC8EA;text-decoration:none">← Tablero</a><h1 style="margin:0;font-size:24px">' + (listo ? 'Negocio' : 'Nuevo negocio') + '</h1></header>' +
+        '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px"><article class="card stack">' +
+        '<div class="row-between"><div style="min-width:0"><b style="font-size:20px">' + esc(n.nombre) + '</b><p class="small">' + esc(rubro) + ' · /' + esc(n.slug) + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
+        '<p class="small">' + esc(n.email_duenio || 'sin email') + (n.whatsapp ? ' · WhatsApp ' + esc(n.whatsapp) : '') + '</p><p class="small">Se registró ' + hace(n.registrada) + '.</p>' +
+        '<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px">' +
+        '<li>' + (n.servicios ? ok : no) + ' ' + n.servicios + (n.servicios === 1 ? ' servicio' : ' servicios') + '</li>' +
+        '<li>' + ok + ' ' + n.profesionales + (n.profesionales === 1 ? ' profesional' : ' profesionales') + ' · ' + K.money(n.abono) + '/mes después del primer mes</li>' +
+        '<li>' + (n.con_horarios ? ok + ' Horarios cargados' : no + ' Todavía no cargó horarios') + '</li></ul>' +
+        (!n.servicios || !n.con_horarios ? '<p class="small">Podés aceptarlo igual: va a poder recibir turnos cuando termine de cargar servicios y horarios.</p>' : '') +
+        '</article>' +
+        (listo
+          ? '<p class="note">' + (n.activa ? 'Ya está activo' + (n.vence ? ' hasta el ' + esc(n.vence.split('-').reverse().join('/')) : '') + '.' : 'Este negocio no está activo.') + '</p>' +
+            (n.whatsapp ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(aviso(n.vence ? n.vence.split('-').reverse().join('/') : '')) + '">Avisarle por WhatsApp</a>' : '')
+          : '<button type="button" class="btn primary" data-act="ok" style="min-height:56px;font-size:17px">Aceptar y activar el primer mes</button>') +
+        '<div class="grid2"><a class="btn ghost" href="#/' + esc(n.slug) + '">Ver su página</a><a class="btn ghost" href="#/plataforma">Ir al tablero</a></div>' +
+        (n.estado !== 'suspended' && !listo ? '<button type="button" class="btn ghost sm" style="color:var(--danger)" data-act="no">No aceptar por ahora</button>' : '') +
+        '</div>';
+    };
+    var acciones = {
+      ok: async function (b) {
+        b.disabled = true; b.textContent = 'Activando…';
+        try {
+          var r = await rpc('super_activar', { p_shop_id: n.id, p_hasta: null, p_monto: null, p_nota: 'Primer mes gratis' });
+          n.estado = 'active'; n.activa = true; n.vence = r.vence;
+          toast('¡Listo! ' + n.nombre + ' ya está activo.');
+          if (H === location.hash) K.render(cuerpo(), acciones);
+        } catch (e) { b.disabled = false; b.textContent = 'Aceptar y activar el primer mes'; toast(K.errMsg(e)); }
+      },
+      no: function () {
+        K.sheet('<h2 class="h2">¿No aceptar ' + esc(n.nombre) + '?</h2><p class="sub">Queda suspendido: no aparece en el buscador y nadie puede reservar. Podés activarlo más adelante desde el tablero.</p><button type="button" class="btn danger" data-act="si">No aceptar</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
+          si: async function (b, close) { b.disabled = true; try { await rpc('super_suspender', { p_shop_id: n.id }); close(); n.estado = 'suspended'; toast('Listo.'); if (H === location.hash) K.render(cuerpo(), acciones); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
+        });
+      }
+    };
+    if (H !== location.hash) return;
+    K.render(cuerpo(), acciones);
   }
 
   // ------------------------------------------------------------------
@@ -841,7 +899,7 @@
       case 'entrar': return viewEntrar();
       case 'registro': return viewRegistro();
       case 'nueva-clave': return viewNuevaClave();
-      case 'plataforma': return viewPlataforma();
+      case 'plataforma': return p[1] === 'aprobar' && p[2] ? viewAprobar(p[2]) : viewPlataforma();
       case 'panel':
         if (p[1] === 'nuevo') return viewNuevo();
         if (p[1] === 'avisar') return viewAvisar();

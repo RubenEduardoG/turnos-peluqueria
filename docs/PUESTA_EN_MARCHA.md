@@ -16,7 +16,7 @@ Orden recomendado. Cada paso dice dónde se hace. Nada de esto requiere programa
 1. Crear un **proyecto nuevo** para K-len (no uses el de Canchita). Región: São Paulo.
 2. **Database → Extensions**: habilitar `pg_cron` y `pg_net`.
 3. **SQL Editor**: pegar y ejecutar, en este orden:
-   `sql/001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `013` → `014` → `015`.
+   `sql/001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `013` → `014` → `015` → `016`.
    (El `012` va después de publicar la función de avisos, paso 3.)
 4. **Authentication → Providers → Email**: activado, con **Confirm email** encendido
    y largo mínimo de contraseña **8**.

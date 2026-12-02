@@ -435,5 +435,22 @@ select t_ok(:'tb' not ilike '%customer%' and :'tb' not ilike '%telefono%' and :'
 :ADMIN
 select t_err('select super_tablero()', 'NO_AUTORIZADO', 'un dueño no ve el tablero de la plataforma');
 
+\echo '--- 20. Aviso al administrador cuando se registra un negocio'
+:ROOT
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000aaaa1', 'nuevo@negocio.com');
+reset role; set request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000aaaa1"}'; set role authenticated;
+select registrar_negocio('unas-sol', 'Uñas Sol', '5491133334444', null, 'unas') ->> 'id' as nid \gset
+:ROOT
+select t_ok((select count(*) from platform_outbox where shop_id = :'nid' and kind = 'registro') = 1, 'el registro deja un aviso para el administrador');
+select t_ok((select body from platform_outbox where shop_id = :'nid') like 'Uñas · nuevo@negocio.com%', 'el aviso dice rubro y email del dueño');
+select t_ok((select url from platform_outbox where shop_id = :'nid') like '%/#/plataforma/aprobar/' || :'nid', 'el aviso trae el enlace para aceptar');
+:SUPER
+select t_ok((super_negocio(:'nid') ->> 'email_duenio') = 'nuevo@negocio.com' and (super_negocio(:'nid') ->> 'estado') = 'pending', 'la pantalla de aprobar muestra el negocio');
+:ADMIN
+select t_err($$select super_negocio('$$ || :'nid' || $$')$$, 'NO_AUTORIZADO', 'un dueño no puede ver la pantalla de aprobar');
+reset role; set role anon;
+select t_err($$select super_negocio('$$ || :'nid' || $$')$$, 'permission denied', 'sin sesión tampoco');
+select t_err('select count(*) from platform_outbox', 'permission denied', 'nadie lee los avisos desde la app');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

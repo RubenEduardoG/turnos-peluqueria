@@ -25,6 +25,7 @@ sql/                         migraciones numeradas; se pegan EN ORDEN en el edit
   013_eliminar_cuenta.sql    eliminar cuenta y negocio (requisito de Google Play)
   014_abono.sql              abono por profesional, precios y avisos de vencimiento
   015_tablero.sql            tablero de la plataforma: resumen, actividad y rendimiento por negocio
+  016_avisos_plataforma.sql  aviso por email al administrador cuando se registra un negocio, con enlace para aceptarlo
 test/
   correr_pruebas.sh          base limpia + shim + migraciones + pruebas + concurrencia
   supabase_shim.sql          simula auth.uid() y los roles de Supabase

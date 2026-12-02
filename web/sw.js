@@ -1,6 +1,6 @@
 /* K-len · service worker. Subí VERSION en cada publicación para que los
    celulares tomen la versión nueva. Datos (Supabase) nunca se guardan en caché. */
-const VERSION = 'klen-2026-12-02-3';
+const VERSION = 'klen-2026-12-02-4';
 const SHELL = ['/', '/index.html', '/styles.css', '/config.js', '/app.js', '/panel.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
