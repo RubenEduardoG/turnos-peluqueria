@@ -149,9 +149,10 @@
   // Estructura del panel
   // ------------------------------------------------------------------
   function nav(cur) {
-    var t = [['agenda', '#/panel', 'Agenda']];
+    var t = shop() ? [['agenda', '#/panel', 'Agenda']] : [];
     if (owner()) t.push(['negocio', '#/panel/negocio', 'Negocio'], ['numeros', '#/panel/numeros', 'Números']);
-    if (P.me && P.me.plataforma) t.push(['plataforma', '#/plataforma', 'Plataforma']);
+    if (P.me && P.me.plataforma) t.push(['plataforma', '#/plataforma', 'Mi panel']);
+    if (!shop()) t.push(['app', '#/', 'Ver la app']);
     return '<nav class="nav" aria-label="Secciones del panel">' + t.map(function (x) { return '<a href="' + x[1] + '"' + (cur === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + '</a>'; }).join('') + '</nav>';
   }
   function banner(sinAbono) {
@@ -797,7 +798,7 @@
       var st = estadoNeg(list.filter(function (y) { return y.id === x.id; })[0] || x);
       return '<li class="row-between" style="gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div style="min-width:0"><b>' + esc(x.nombre) + '</b><p class="small">' + esc((K.RUBROS && K.RUBROS[x.rubro]) || 'Otro') + ' · ' + esc(x.email_duenio || '') + ' · ' + hace(x.registrada) + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></li>';
     }).join('');
-    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len · administración</span><h1 style="margin:0;font-size:24px">Plataforma</h1>' +
+    if (H !== location.hash) return; K.render('<header class="adm-head"><span class="small">K-len · dueño de la plataforma</span><h1 style="margin:0;font-size:24px">Mi panel</h1>' +
       '<div class="grid2">' + kpi(K.money(R.ingreso_mensual || 0), 'por mes en abonos', (R.activos || 0) + ((R.activos === 1) ? ' negocio activo' : ' negocios activos')) + kpi(R.negocios || 0, 'negocios registrados', '+' + (R.registros_7d || 0) + ' esta semana') +
       kpi(R.reservas_7d || 0, 'reservas en 7 días', (R.reservas_30d || 0) + ' en 30 días') + kpi(R.clientes_30d || 0, 'clientes atendidos', 'en 30 días') + '</div>' +
       '<div class="grid3">' + '<div class="stat"><b>' + (R.por_aprobar || 0) + '</b><span>por aprobar</span></div><div class="stat"><b>' + (R.vencen_7_dias || 0) + '</b><span>vencen en 7 días</span></div><div class="stat"><b>' + (R.con_actividad_7d || 0) + '</b><span>con reservas esta semana</span></div></div></header>' +
@@ -855,7 +856,7 @@
     var cuerpo = function () {
       var st = estadoNeg(n);
       var listo = n.estado !== 'pending';
-      return '<header class="adm-head"><a class="small" href="#/plataforma" style="color:#CFC8EA;text-decoration:none">← Tablero</a><h1 style="margin:0;font-size:24px">' + (listo ? 'Negocio' : 'Nuevo negocio') + '</h1></header>' +
+      return '<header class="adm-head"><a class="small" href="#/plataforma" style="color:#CFC8EA;text-decoration:none">← Mi panel</a><h1 style="margin:0;font-size:24px">' + (listo ? 'Negocio' : 'Nuevo negocio') + '</h1></header>' +
         '<div class="pad" style="padding-top:16px;padding-bottom:16px;gap:16px"><article class="card stack">' +
         '<div class="row-between"><div style="min-width:0"><b style="font-size:20px">' + esc(n.nombre) + '</b><p class="small">' + esc(rubro) + ' · /' + esc(n.slug) + '</p></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div>' +
         '<p class="small">' + esc(n.email_duenio || 'sin email') + (n.whatsapp ? ' · WhatsApp ' + esc(n.whatsapp) : '') + '</p><p class="small">Se registró ' + hace(n.registrada) + '.</p>' +
@@ -869,7 +870,7 @@
           ? '<p class="note">' + (n.activa ? 'Ya está activo' + (n.vence ? ' hasta el ' + esc(n.vence.split('-').reverse().join('/')) : '') + '.' : 'Este negocio no está activo.') + '</p>' +
             (n.whatsapp ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(aviso(n.vence ? n.vence.split('-').reverse().join('/') : '')) + '">Avisarle por WhatsApp</a>' : '')
           : '<button type="button" class="btn primary" data-act="ok" style="min-height:56px;font-size:17px">Aceptar y activar el primer mes</button>') +
-        '<div class="grid2"><a class="btn ghost" href="#/' + esc(n.slug) + '">Ver su página</a><a class="btn ghost" href="#/plataforma">Ir al tablero</a></div>' +
+        '<div class="grid2"><a class="btn ghost" href="#/' + esc(n.slug) + '">Ver su página</a><a class="btn ghost" href="#/plataforma">Ir a mi panel</a></div>' +
         (n.estado !== 'suspended' && !listo ? '<button type="button" class="btn ghost sm" style="color:var(--danger)" data-act="no">No aceptar por ahora</button>' : '') +
         '</div>';
     };

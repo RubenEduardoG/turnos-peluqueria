@@ -177,7 +177,7 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/panel/numeros'); await page.waitForSelector('#em');
   check(true, 'después de salir, Números vuelve a pedir contraseña');
   await page.fill('#em', 'ruben@k-len.com.ar'); await page.fill('#pw', 'clave1234'); await page.click('#go');
-  await page.goto(base + '/#/plataforma'); await page.waitForSelector('text=Plataforma');
+  await page.goto(base + '/#/plataforma'); await page.waitForSelector('text=Mi panel');
   check((await page.locator('article.card').count()) >= 1, 'el dueño de K-len ve los negocios');
   check(await page.isVisible('text=Recién registrados') && (await page.locator('.tb-bar').count()) === 14, 've los recién registrados y la actividad de 14 días');
   check(await page.isVisible('text=reservas 30 días') && await page.isVisible('text=clientes atendidos'), 've el rendimiento de cada negocio');
