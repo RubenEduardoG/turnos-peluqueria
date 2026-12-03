@@ -215,10 +215,25 @@ select t_ok((select count(*) from t_h(:S30, 6, :F2)) = 0 and (select count(*) fr
 select panel_dia(t_d(2)) as dia \gset
 select t_ok(jsonb_array_length(:'dia'::jsonb -> 'profesionales') = 2, 'el dueño ve las columnas de los dos profesionales');
 select t_ok(exists (select 1 from jsonb_array_elements(:'dia'::jsonb -> 'items') i where i ->> 'cliente' = 'Pablo'), 'y todos los turnos del día');
-:ROOT
-insert into shop_members (shop_id, user_id, role) select shop_id, '00000000-0000-0000-0000-00000000d004', 'professional' from professionals where id = :F2;
-update professionals set user_id = '00000000-0000-0000-0000-00000000d004' where id = :F2;
+select t_ok((select p ->> 'acceso' from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') p where (p ->> 'id')::uuid = :F1) = 'duenio'
+            and (select p ->> 'acceso' from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') p where (p ->> 'id')::uuid = :F2) = 'no',
+            'el equipo muestra quién ya tiene acceso');
+select t_err(format('select invitar_profesional(%L)', :F1), 'YA_TIENE_ACCESO', 'no se invita a quien ya entra');
+select invitar_profesional(:F2) ->> 'token' as inv_viejo \gset
+select invitar_profesional(:F2) ->> 'token' as inv \gset
+select t_ok((select p ->> 'acceso' from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') p where (p ->> 'id')::uuid = :F2) = 'invitado',
+            'el dueño invita a Profesional Dos');
+:OTRO
+select t_err(format('select invitar_profesional(%L)', :F2), 'NO_AUTORIZADO', 'otro usuario no puede invitar');
+:ANON
+select t_ok((ver_invitacion(:'inv') ->> 'profesional') = 'Profesional Dos', 'quien abre el enlace ve a quién invitan');
+select t_err(format('select ver_invitacion(%L)', :'inv_viejo'), 'INVITACION_INVALIDA', 'el enlace anterior deja de valer');
+select t_err(format('select aceptar_invitacion(%L)', :'inv'), 'permission denied', 'para aceptar hay que tener cuenta');
+:ADMIN
+select t_err(format('select aceptar_invitacion(%L)', :'inv'), 'YA_TENES_NEGOCIO', 'quien ya tiene negocio no puede sumarse a otro');
 :PROF2
+select t_ok((aceptar_invitacion(:'inv') ->> 'negocio') = 'Negocio A', 'Profesional Dos acepta y queda en el negocio');
+select t_err(format('select aceptar_invitacion(%L)', :'inv'), 'INVITACION_INVALIDA', 'el enlace sirve una sola vez');
 select t_ok((mi_negocio() ->> 'rol') = 'professional', 'Profesional Dos entra con rol profesional');
 select t_ok(not exists (select 1 from agenda where professional_id <> :F2), 've sólo su agenda');
 select t_ok(jsonb_array_length(panel_dia(t_d(2)) -> 'profesionales') = 1, 'su panel del día muestra sólo su columna');
@@ -492,6 +507,19 @@ select super_guardar_push('https://push.ejemplo/plat', repeat('p', 40), repeat('
 select t_ok((super_quitar_push('https://push.ejemplo/plat') ->> 'quitados')::int = 1, 'el administrador apaga sus avisos');
 :ADMIN
 select t_err($$select super_quitar_push('x')$$, 'NO_AUTORIZADO', 'un dueño no toca los avisos de la plataforma');
+
+\echo '--- 24. Sacarle el acceso a un profesional'
+:PROF2
+select t_err(format('select quitar_acceso_profesional(%L)', :F2), 'NO_AUTORIZADO', 'un profesional no puede sacar accesos');
+:ADMIN
+select t_err(format('select quitar_acceso_profesional(%L)', :F1), 'NO_AUTORIZADO', 'el dueño no se saca el acceso a sí mismo');
+select t_ok((quitar_acceso_profesional(:F2) ->> 'ok')::boolean, 'el dueño le saca el acceso a Profesional Dos');
+select t_ok((select p ->> 'acceso' from jsonb_array_elements(equipo_y_servicios() -> 'profesionales') p where (p ->> 'id')::uuid = :F2) = 'no',
+            'y en el equipo figura sin acceso');
+:PROF2
+select t_ok((mi_negocio() ->> 'negocio') is null, 'Profesional Dos ya no entra al panel');
+:ROOT
+select t_ok(exists (select 1 from professionals where id = :F2), 'pero sigue en el negocio con sus turnos');
 
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

@@ -43,7 +43,9 @@
     OFERTA_NO_DISPONIBLE: 'Esa oferta ya no está disponible.',
     NEGOCIO_INEXISTENTE: 'No encontramos ese negocio.',
     NO_AUTORIZADO: 'No tenés permiso para hacer eso.',
-    YA_TENES_NEGOCIO: 'Tu cuenta ya tiene un negocio.',
+    YA_TENES_NEGOCIO: 'Tu cuenta ya está en un negocio. Para sumarte a otro, usá otro email.',
+    YA_TIENE_ACCESO: 'Esa persona ya entra con su usuario.',
+    INVITACION_INVALIDA: 'Este enlace venció o ya se usó. Pedile uno nuevo a quien te invitó.',
     DIRECCION_INVALIDA: 'La dirección sólo puede tener letras sin acentos, números y guiones (3 a 40).',
     DIRECCION_EN_USO: 'Esa dirección ya está en uso. Probá con otra.',
     DIRECCION_RESERVADA: 'Esa dirección está reservada. Probá con otra.',
@@ -548,7 +550,7 @@
   // ------------------------------------------------------------------
   // Router
   // ------------------------------------------------------------------
-  var RESERVED = ['mis-turnos', 'entrar', 'registro', 'nueva-clave', 'panel', 'plataforma', 'privacidad', 'eliminar-cuenta'];
+  var RESERVED = ['mis-turnos', 'unirme', 'entrar', 'registro', 'nueva-clave', 'panel', 'plataforma', 'privacidad', 'eliminar-cuenta'];
   function route() {
     var raw = location.hash.replace(/^#\/?/, '');
     if (/access_token=|error_description=|type=recovery/.test(raw)) return; // lo procesa Supabase

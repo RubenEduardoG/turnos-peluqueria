@@ -195,6 +195,7 @@
   }
   function banner(sinAbono) {
     var s = shop(); if (!s) return '';
+    if (!owner()) return s.activa && s.status === 'active' ? '' : '<p class="note warn">Por ahora el negocio no está tomando reservas online.</p>';
     if (s.status === 'pending') return '<p class="note warn">Tu negocio está <b>esperando aprobación</b>. Mientras tanto cargá tus servicios y horarios; te avisamos cuando esté activo.</p>';
     if (s.status === 'suspended') return '<p class="note err">Tu negocio está <b>suspendido</b>: tus clientes no pueden reservar. Escribinos para reactivarlo.</p>';
     if (!s.activa) return '<div class="note err stack" style="gap:10px"><span>Tu abono venció' + (s.paid_until ? ' el ' + esc(s.paid_until.split('-').reverse().join('/')) : '') + '. Tus clientes no pueden reservar hasta que lo renueves.</span>' + pagarBtns() + '</div>';
@@ -243,6 +244,7 @@
     if (pros.length > 1) html += '<div class="chips"><button type="button" class="chip" data-act="pro" data-id="" aria-pressed="' + !P.pro + '">Todos</button>' + pros.map(function (p) { return '<button type="button" class="chip" data-act="pro" data-id="' + p.id + '" aria-pressed="' + (P.pro === p.id) + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div>';
     html += '<div class="grid3"><div class="stat"><b>' + activos.length + '</b><span>turnos</span></div><div class="stat"><b>' + turnos.filter(function (i) { return i.estado === 'completed'; }).length + '</b><span>realizados</span></div><div class="stat"><b>' + turnos.filter(function (i) { return i.estado === 'no_show'; }).length + '</b><span>no vinieron</span></div></div>';
     if (owner()) html += '<div class="grid2"><a class="btn sm" style="background:#fff;color:var(--ink)" href="#/panel/nuevo">+ Turno a mano</a><a class="btn sm" style="background:#2C2645;color:#fff" href="#/panel/avisar">Bloquear y avisar</a></div>';
+    else html += '<div class="row-between"><span class="small">Entraste como ' + esc(P.session ? P.session.user.email : '') + '</span><button type="button" class="chip" data-act="salir">Salir</button></div>';
     html += '</header><div class="pad" style="padding-top:16px;padding-bottom:16px">' + banner();
     if (owner() && eq && (!eq.servicios.length || !eq.profesionales.some(function (p) { return p.horarios.length; }))) {
       html += '<div class="card stack"><b>Primeros pasos</b><span class="small">' + (eq.servicios.length ? '✓' : '1.') + ' Cargá tus servicios con precio y duración.</span><span class="small">' + (eq.profesionales.some(function (p) { return p.horarios.length; }) ? '✓' : '2.') + ' Poné tus horarios de atención.</span><span class="small">3. Compartí tu enlace y tu QR.</span><a class="btn primary sm" href="#/panel/negocio">Completar ahora</a></div>';
@@ -271,6 +273,7 @@
     html += '</div>' + nav('agenda');
     var find = function (t) { var id = t.getAttribute('data-id'); return items.filter(function (x) { return x.id === id; })[0]; };
     if (H !== location.hash) return; K.render(html, {
+      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; P.equipo = null; location.hash = '#/entrar'; },
       dia: function (t) { P.fecha = K.addDays(P.fecha, +t.getAttribute('data-n')); viewAgenda(); },
       hoy: function () { P.fecha = hoy; viewAgenda(); },
       pro: function (t) { P.pro = t.getAttribute('data-id') || null; viewAgenda(); },
@@ -505,13 +508,19 @@
         '<button type="button" class="btn link" style="color:var(--danger)" data-act="borrar">Eliminar mi cuenta y mi negocio</button>' +
         '<p class="credito">K-len · Desarrollado por <b>RG Desarrollos</b></p>']
     };
+    function accesoPro(p) {
+      if (p.acceso === 'duenio') return '<p class="small acceso"><b>Entra con tu cuenta</b> · ves todo el negocio</p>';
+      if (p.acceso === 'si') return '<div class="row-between acceso"><span class="small"><b>✓ Entra con su usuario</b><br>Ve sólo su agenda</span><button type="button" class="btn link sm" style="color:var(--danger)" data-act="quitaracc" data-p="' + p.id + '">Sacar acceso</button></div>';
+      return '<div class="row-between acceso"><span class="small">' + (p.acceso === 'invitado' ? '<b>Invitación enviada</b><br>Todavía no entró' : '<b>Sin usuario propio</b><br>Invitalo para que vea su agenda') + '</span>' +
+        '<button type="button" class="btn outline sm" data-act="invitar" data-p="' + p.id + '">' + (p.acceso === 'invitado' ? 'Reenviar' : 'Invitar') + '</button></div>';
+    }
     var html = '';
     // Profesionales
     secs.equipo = ['Equipo y horarios', '<section class="stack"><p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno.</p>' + eq.profesionales.map(function (p) {
       var hs = p.horarios.length ? DIAS.filter(function (d) { return p.horarios.some(function (h) { return h.dia === d[0]; }); }).map(function (d) { return d[1] + ' ' + p.horarios.filter(function (h) { return h.dia === d[0]; }).map(function (h) { return h.desde + '–' + h.hasta; }).join(' y '); }).join(' · ') : 'Sin horarios: no recibe reservas';
       return '<article class="card stack' + (p.activo ? '' : ' off') + '"><div class="row-between"><div><b style="font-size:16px;display:block">' + esc(p.nombre) + '</b><span class="small">' + (p.activo ? 'Recibe reservas' : 'En pausa') + '</span></div><span class="switch"><input type="checkbox" data-actpro="' + p.id + '"' + (p.activo ? ' checked' : '') + ' aria-label="Activo: ' + esc(p.nombre) + '"><span></span></span></div>' +
         '<div class="chips">' + eq.servicios.map(function (sv) { var on = p.servicios.indexOf(sv.id) !== -1; return '<button type="button" class="chip sm acc" data-act="ps" data-p="' + p.id + '" data-s="' + sv.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(sv.nombre) + '</button>'; }).join('') + '</div>' +
-        '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button></article>';
+        '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button>' + accesoPro(p) + '</article>';
     }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">+ Agregar profesional</button></section>'];
     // Servicios
     secs.servicios = ['Servicios', '<section class="stack">' + (eq.servicios.length ? eq.servicios.map(function (sv) {
@@ -574,9 +583,31 @@
       },
       horas: function (t) { sheetHoras(proBy(t.getAttribute('data-p'))); },
       addpro: function () { sheetAddPro(eq); },
+      invitar: async function (t) {
+        var p = proBy(t.getAttribute('data-p')); t.disabled = true;
+        try {
+          var r = await rpc('invitar_profesional', { p_professional_id: p.id });
+          var url = (C.APP_URL || location.origin) + '/#/unirme/' + encodeURIComponent(r.token);
+          var txt = 'Hola ' + p.nombre + ', te invito a ver tu agenda de ' + s.business_name + ' en K-len. Entrá acá y creá tu contraseña: ' + url;
+          K.sheet('<h2 class="h2">Invitar a ' + esc(p.nombre) + '</h2><p class="sub">Mandale este enlace. Sirve una sola vez y vence en 7 días. Con su usuario ve <b>sólo su agenda</b>: no ve la caja ni puede cambiar precios.</p>' +
+            '<a class="btn primary" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Mandar por WhatsApp</a>' +
+            '<button type="button" class="btn ghost sm" data-act="copiar">Copiar enlace</button>', {
+            copiar: async function () { try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); } catch (e) { toast(url); } }
+          });
+          P.equipo = null; viewNegocio();
+        } catch (e) { toast(K.errMsg(e)); }
+        t.disabled = false;
+      },
+      quitaracc: function (t) {
+        var p = proBy(t.getAttribute('data-p'));
+        K.sheet('<h2 class="h2">Sacarle el acceso a ' + esc(p.nombre) + '</h2><p class="sub">Ya no va a poder entrar al panel. Sigue en tu equipo y sus turnos quedan como están.</p><button type="button" class="btn primary" style="background:var(--danger);border-color:var(--danger)" data-act="ok">Sacar acceso</button><button type="button" class="btn ghost sm" data-act="no">Cancelar</button>', {
+          ok: async function (b, close) { b.disabled = true; try { await rpc('quitar_acceso_profesional', { p_professional_id: p.id }); close(); toast(p.nombre + ' ya no entra al panel.'); P.equipo = null; viewNegocio(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } },
+          no: function (b, close) { close(); }
+        });
+      },
       addsvc: function () { sheetSvc(eq, null); },
       editsvc: function (t) { sheetSvc(eq, svcBy(t.getAttribute('data-s'))); },
-      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.equipo = null; location.hash = '#/entrar'; },
+      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; P.equipo = null; location.hash = '#/entrar'; },
       borrar: function () { sheetBorrar(s); }
     });
     // QR
@@ -630,7 +661,7 @@
           var st = sb.storage.from(C.BUCKET || 'negocios'), l = await st.list(s.id);
           if (l.data && l.data.length) await st.remove(l.data.map(function (f) { return s.id + '/' + f.name; }));
         } catch (e) { /* las fotos se limpian igual desde Supabase */ }
-        try { await rpc('eliminar_mi_cuenta', { p_confirmacion: 'ELIMINAR' }); await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.equipo = null; close(); toast('Tu cuenta y tu negocio fueron eliminados.'); location.hash = '#/'; }
+        try { await rpc('eliminar_mi_cuenta', { p_confirmacion: 'ELIMINAR' }); await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; P.equipo = null; close(); toast('Tu cuenta y tu negocio fueron eliminados.'); location.hash = '#/'; }
         catch (e) { b.disabled = false; b.textContent = 'Eliminar definitivamente'; err(bg.querySelector('#ce'), e); }
       }
     });
@@ -927,7 +958,7 @@
       },
       fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
-      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; location.hash = '#/entrar'; }
+      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; location.hash = '#/entrar'; }
     });
     bindAvisos();
   }
@@ -993,9 +1024,61 @@
   }
 
   // ------------------------------------------------------------------
+  // Invitación para un profesional del equipo
+  // ------------------------------------------------------------------
+  async function viewUnirme(tok) {
+    var H = location.hash;
+    K.setTheme(); K.loading();
+    var inv, ses = await getSession();
+    try { inv = await rpc('ver_invitacion', { p_token: tok }); }
+    catch (e) { return H === location.hash && K.fail('Este enlace venció o ya se usó. Pedile uno nuevo a quien te invitó.', '#/'); }
+    if (H !== location.hash) return;
+    var aceptar = async function () {
+      await rpc('aceptar_invitacion', { p_token: tok });
+      await loadMe(true); toast('¡Listo! Ya podés ver tu agenda.'); location.hash = '#/panel';
+    };
+    var cab = '<div class="stack" style="align-items:center;gap:8px;text-align:center">' + K.ICON(56) +
+      '<h1 class="h1 center">Hola, ' + esc(inv.profesional) + '</h1><p class="sub center"><b>' + esc(inv.negocio) + '</b> te invitó a ver tu agenda en K-len. Vas a ver sólo tus turnos.</p></div>';
+    if (ses) {
+      K.render('<div class="pad top bottom" style="gap:16px">' + cab + '<p class="note ok">Vas a entrar con la cuenta ' + esc(ses.user.email) + '.</p><p class="note err" id="er" role="alert" hidden></p>' +
+        '<button type="button" class="btn primary" data-act="ok">Ver mi agenda</button><button type="button" class="btn link" data-act="otra">Usar otra cuenta</button></div>', {
+        ok: async function (b) { b.disabled = true; try { await aceptar(); } catch (e) { b.disabled = false; err($('#er'), e); } },
+        otra: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; viewUnirme(tok); }
+      });
+      return;
+    }
+    var modo = 'nueva';
+    var dibujar = function () {
+      K.render('<form class="pad top bottom" id="f" novalidate style="gap:14px">' + cab +
+        '<label class="field">Tu email<input type="email" id="em" autocomplete="email" inputmode="email" required></label>' +
+        K.pwField('pw', modo === 'nueva' ? 'Creá una contraseña (mínimo 8)' : 'Tu contraseña', modo === 'nueva' ? 'new-password' : 'current-password') +
+        '<p class="note err" id="er" role="alert" hidden></p><button type="submit" class="btn primary" id="go">' + (modo === 'nueva' ? 'Crear mi usuario' : 'Entrar') + '</button>' +
+        '<button type="button" class="btn link" data-act="modo">' + (modo === 'nueva' ? 'Ya tengo cuenta en K-len' : 'Soy nuevo: crear usuario') + '</button></form>', {
+        modo: function () { modo = modo === 'nueva' ? 'entrar' : 'nueva'; dibujar(); }
+      });
+      $('#f').onsubmit = async function (ev) {
+        ev.preventDefault();
+        var em = $('#em').value.trim(), pw = $('#pw').value, er = $('#er'), b = $('#go');
+        if (!EMAIL_RE.test(em)) return err(er, 'Escribí un email válido.');
+        if (pw.length < (modo === 'nueva' ? 8 : 6)) return err(er, modo === 'nueva' ? 'La contraseña tiene que tener al menos 8 caracteres.' : 'Email o contraseña incorrectos.');
+        b.disabled = true;
+        try {
+          var r = modo === 'nueva' ? await sb.auth.signUp({ email: em, password: pw }) : await sb.auth.signInWithPassword({ email: em, password: pw });
+          if (r.error) throw r.error;
+          if (!r.data.session) throw new Error('Confirmá tu email con el enlace que te mandamos y volvé a abrir la invitación.');
+          P.session = r.data.session; P.me = null;
+          await aceptar();
+        } catch (e) { b.disabled = false; var m = e.message || ''; err(er, /^Confirmá/.test(m) ? m : e); }
+      };
+    };
+    dibujar();
+  }
+
+  // ------------------------------------------------------------------
   K.panelRoute = function (p) {
     switch (p[0]) {
       case 'entrar': return viewEntrar();
+      case 'unirme': return viewUnirme(p[1]);
       case 'registro': return viewRegistro();
       case 'nueva-clave': return viewNuevaClave();
       case 'plataforma': return p[1] === 'aprobar' && p[2] ? viewAprobar(p[2]) : viewPlataforma();

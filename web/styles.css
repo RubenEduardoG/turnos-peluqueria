@@ -263,3 +263,4 @@ table.list td,table.list th{padding:10px 6px;border-bottom:1px solid var(--line)
 .adm-head .kmark.sobre{margin-bottom:-6px}
 .kbar{padding-bottom:0}
 .kbar+.pad.top{padding-top:10px}
+.acceso{border-top:1px solid var(--line);padding-top:12px;margin-top:2px;gap:10px}

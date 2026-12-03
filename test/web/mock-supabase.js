@@ -18,9 +18,9 @@
     shops: [{ id: 'shop-1', slug: 'barberia-martin', business_name: 'Barbería Martín', business_type: 'barberia', status: 'active', paid_until: addDays(today(), 20), whatsapp_phone: '5491122223333',
       address: 'Palermo', about: 'Cortes clásicos y modernos.', instagram: 'barberiamartin', color_primary: '#1D3FA8', color_ink: '#F07035', logo_path: null, cover_path: null, deposit_link: null,
       max_booking_days_ahead: 5, min_cancel_notice_minutes: 120, min_reschedule_notice_minutes: 120, auto_confirm: true, offers_mode: 'auto', owner: 'u-owner' }],
-    pros: [{ id: 'p-1', shop: 'shop-1', name: 'Martín', active: true, servicios: [] }, { id: 'p-2', shop: 'shop-1', name: 'Leo', active: true, servicios: ['s-1', 's-2'] }],
+    pros: [{ id: 'p-1', shop: 'shop-1', name: 'Martín', active: true, servicios: [], user: 'u-owner' }, { id: 'p-2', shop: 'shop-1', name: 'Leo', active: true, servicios: ['s-1', 's-2'] }],
     svcs: [{ id: 's-1', shop: 'shop-1', name: 'Corte', duration: 30, price: 9000, active: true, deposit: null, description: null }, { id: 's-2', shop: 'shop-1', name: 'Corte + barba', duration: 45, price: 13000, active: true, deposit: null, description: null }, { id: 's-3', shop: 'shop-1', name: 'Barba', duration: 20, price: 6000, active: true, deposit: null, description: null }],
-    hours: [], agenda: [], payments: [], tokens: {}, pushes: [], calls: [],
+    hours: [], agenda: [], invites: {}, payments: [], tokens: {}, pushes: [], calls: [],
     tpls: [{ id: 't-1', title: 'Imprevisto', body: 'Hola {nombre}, por un imprevisto no vamos a poder atenderte el {dia} a las {hora}. {enlace}' }, { id: 't-2', title: 'Problema de salud', body: 'Hola {nombre}, por un problema de salud no podemos atenderte el {dia} a las {hora}. {enlace}' }],
     settings: { app_url: 'https://k-len.pages.dev', base: 40000, adicional: 20000, pago_link: 'https://mpago.la/test', contacto_whatsapp: '+5491155551234' }, admins: ['u-super']
   };
@@ -35,7 +35,9 @@
   for (var i = 0; i < 25; i++) DB.payments.push({ amount: [9000, 13000, 6000][i % 3], method: ['efectivo', 'transferencia', 'mercado_pago'][i % 3], pro: i % 2 ? 'p-1' : 'p-2', svcName: ['Corte', 'Corte + barba', 'Barba'][i % 3], day: addDays(today(), -(i % 9)) });
 
   function me() { return DB.session && DB.session.user; }
-  function myShop() { var u = me(); return u && DB.shops.filter(function (s) { return s.owner === u.id; })[0]; }
+  function myShop() { var u = me(); if (!u) return null; var p = DB.pros.filter(function (x) { return x.user === u.id; })[0]; return DB.shops.filter(function (s) { return s.owner === u.id || (p && p.shop === s.id); })[0]; }
+  function soyDueno() { var s = myShop(); return s && s.owner === me().id; }
+  function miPro() { var u = me(); var p = u && DB.pros.filter(function (x) { return x.user === u.id; })[0]; return p ? p.id : null; }
   function shopBy(slug) { return DB.shops.filter(function (s) { return s.slug === slug; })[0]; }
   function pro(id) { return DB.pros.filter(function (p) { return p.id === id; })[0]; }
   function svc(id) { return DB.svcs.filter(function (p) { return p.id === id; })[0]; }
@@ -63,7 +65,8 @@
       profesionales: DB.pros.filter(function (p) { return p.shop === s.id && p.active; }).map(function (p) { return { id: p.id, nombre: p.name, servicios: p.servicios.slice(), horarios: [] }; }), galeria: [] };
   }
   function info(a) { return { turno_id: a.id, nombre: a.cliente, telefono: a.tel, servicio: a.svcName, profesional: pro(a.pro).name, inicio: a.start }; }
-  function needOwner() { if (!myShop()) throw 'NO_AUTORIZADO'; return myShop(); }
+  function needOwner() { if (!myShop() || !soyDueno()) throw 'NO_AUTORIZADO'; return myShop(); }
+  function needMember() { if (!myShop()) throw 'NO_AUTORIZADO'; return myShop(); }
 
   var RPC = {
     buscar_negocios: function (a) { var q = (a.p_texto || '').toLowerCase(); return DB.shops.filter(function (s) { return active(s) && (s.business_name + ' ' + s.business_type + ' ' + DB.svcs.filter(function (x) { return x.shop === s.id; }).map(function (x) { return x.name; }).join(' ')).toLowerCase().indexOf(q) !== -1; }).map(function (s) { return { slug: s.slug, nombre: s.business_name, rubro: s.business_type, direccion: s.address, logo: s.logo_path }; }); },
@@ -98,18 +101,18 @@
     mi_negocio: function () {
       var u = me(); if (!u) throw 'NO_AUTORIZADO'; var s = myShop(), plat = DB.admins.indexOf(u.id) !== -1;
       if (!s) return { rol: plat ? 'plataforma' : null, negocio: null, plataforma: plat };
-      return { rol: 'owner', plataforma: plat, negocio: Object.assign({}, s, { activa: active(s), abierta_al_publico: active(s) }) };
+      return { rol: s.owner === u.id ? 'owner' : 'professional', plataforma: plat, mi_profesional: miPro(), negocio: Object.assign({}, s, { activa: active(s), abierta_al_publico: active(s) }) };
     },
     registrar_negocio: function (a) {
       var u = me(); if (!u) throw 'NO_AUTORIZADO'; if (myShop()) throw 'YA_TENES_NEGOCIO'; if (shopBy(a.p_slug)) throw 'DIRECCION_EN_USO';
       var s = { id: uid(), slug: a.p_slug, business_name: a.p_nombre, business_type: a.p_rubro, status: 'pending', paid_until: null, whatsapp_phone: a.p_whatsapp, owner: u.id, color_primary: null, offers_mode: 'auto', auto_confirm: true, max_booking_days_ahead: 5, min_cancel_notice_minutes: 120 };
-      DB.shops.push(s); DB.pros.push({ id: uid(), shop: s.id, name: a.p_primer_profesional || a.p_nombre, active: true, servicios: [] });
+      DB.shops.push(s); DB.pros.push({ id: uid(), shop: s.id, name: a.p_primer_profesional || a.p_nombre, active: true, servicios: [], user: u.id });
       return { id: s.id, slug: s.slug, estado: 'pending' };
     },
     panel_dia: function (a) {
-      var s = needOwner();
-      return { fecha: a.p_fecha, profesionales: DB.pros.filter(function (p) { return p.shop === s.id && p.active; }).map(function (p) { return { id: p.id, nombre: p.name, horarios: [] }; }),
-        items: DB.agenda.filter(function (x) { return x.shop === s.id && isoDay(x.start) === a.p_fecha; }).sort(function (x, y) { return x.start < y.start ? -1 : 1; }).map(function (x) {
+      var s = needMember(), solo = soyDueno() ? null : miPro();
+      return { fecha: a.p_fecha, profesionales: DB.pros.filter(function (p) { return p.shop === s.id && p.active && (!solo || p.id === solo); }).map(function (p) { return { id: p.id, nombre: p.name, horarios: [] }; }),
+        items: DB.agenda.filter(function (x) { return x.shop === s.id && isoDay(x.start) === a.p_fecha && (!solo || x.pro === solo); }).sort(function (x, y) { return x.start < y.start ? -1 : 1; }).map(function (x) {
           return { id: x.id, tipo: x.kind, estado: x.status, profesional: x.pro, inicio: x.start, fin: x.end, servicio: x.svcName, precio: x.price, cliente: x.cliente, telefono: x.tel, nota_cliente: x.nota, motivo: x.motivo };
         }) };
     },
@@ -136,8 +139,12 @@
     equipo_y_servicios: function () {
       var s = needOwner(), sv = DB.svcs.filter(function (x) { return x.shop === s.id; });
       return { servicios: sv.map(function (x) { return { id: x.id, nombre: x.name, duracion: x.duration, precio: x.price, activo: x.active }; }),
-        profesionales: DB.pros.filter(function (p) { return p.shop === s.id; }).map(function (p) { return { id: p.id, nombre: p.name, activo: p.active, servicios: sv.filter(function (x) { return does(p, x.id); }).map(function (x) { return x.id; }), horarios: DB.hours.filter(function (h) { return h.pro === p.id; }).map(function (h) { return { dia: h.dia, desde: h.desde, hasta: h.hasta }; }) }; }) };
+        profesionales: DB.pros.filter(function (p) { return p.shop === s.id; }).map(function (p) { return { id: p.id, nombre: p.name, activo: p.active, acceso: p.user === s.owner ? 'duenio' : p.user ? 'si' : Object.keys(DB.invites).some(function (k) { return DB.invites[k] === p.id; }) ? 'invitado' : 'no', servicios: sv.filter(function (x) { return does(p, x.id); }).map(function (x) { return x.id; }), horarios: DB.hours.filter(function (h) { return h.pro === p.id; }).map(function (h) { return { dia: h.dia, desde: h.desde, hasta: h.hasta }; }) }; }) };
     },
+    invitar_profesional: function (a) { var s = needOwner(), p = pro(a.p_professional_id); if (p.user) throw 'YA_TIENE_ACCESO'; Object.keys(DB.invites).forEach(function (k) { if (DB.invites[k] === p.id) delete DB.invites[k]; }); var t = 'inv' + uid(); DB.invites[t] = p.id; return { token: t, profesional: p.name, negocio: s.business_name }; },
+    ver_invitacion: function (a) { var p = pro(DB.invites[a.p_token]); if (!p) throw 'INVITACION_INVALIDA'; return { negocio: DB.shops.filter(function (s) { return s.id === p.shop; })[0].business_name, profesional: p.name }; },
+    aceptar_invitacion: function (a) { var u = me(); if (!u) throw 'NO_AUTORIZADO'; var p = pro(DB.invites[a.p_token]); if (!p) throw 'INVITACION_INVALIDA'; if (myShop()) throw 'YA_TENES_NEGOCIO'; p.user = u.id; delete DB.invites[a.p_token]; return { negocio: 'ok', profesional: p.name }; },
+    quitar_acceso_profesional: function (a) { var s = needOwner(), p = pro(a.p_professional_id); if (p.user === s.owner) throw 'NO_AUTORIZADO'; p.user = null; return { ok: true }; },
     admin_profesional_servicios: function (a) { if (!a.p_service_ids.length) throw 'ELEGI_AL_MENOS_UN_SERVICIO'; pro(a.p_professional_id).servicios = a.p_service_ids.slice(); return { ok: true }; },
     admin_crear_profesional: function (a) { var s = needOwner(), p = { id: uid(), shop: s.id, name: a.p_nombre, active: true, servicios: a.p_service_ids.slice() }; DB.pros.push(p); return { id: p.id }; },
     admin_crear_servicio: function (a) { var s = needOwner(), x = { id: uid(), shop: s.id, name: a.p_nombre, duration: a.p_duracion, price: a.p_precio, active: true }; DB.pros.filter(function (p) { return p.shop === s.id; }).forEach(function (p) { if (!p.servicios.length) p.servicios = DB.svcs.filter(function (v) { return v.shop === s.id; }).map(function (v) { return v.id; }); if (a.p_professional_ids.indexOf(p.id) !== -1) p.servicios.push(x.id); }); DB.svcs.push(x); return { id: x.id }; },

@@ -207,6 +207,31 @@ const server = http.createServer((req, res) => {
   check(await page.isVisible('a[href="https://mpago.la/test"]'), 'botón para pagar con el link de Mercado Pago');
   await shot('10b-abono');
 
+  console.log('--- Equipo: cada profesional con su usuario');
+  await page.goto(base + '/#/panel/ajustes/equipo'); await page.waitForSelector('[data-act=invitar]');
+  check(await page.isVisible('text=Entra con tu cuenta'), 'el dueño figura con su cuenta');
+  await page.click('[data-act=invitar][data-p="p-2"]'); await page.waitForSelector('.sheet >> text=Mandar por WhatsApp');
+  await shot('16a-invitar'); var waHref = await page.getAttribute('.sheet a[href^="https://wa.me/"]', 'href');
+  check(decodeURIComponent(waHref).includes('/#/unirme/inv'), 'arma el enlace de invitación para mandar por WhatsApp');
+  var invTok = await page.evaluate(() => Object.keys(window.__MOCKDB.invites)[0]);
+  await page.keyboard.press('Escape'); await page.waitForSelector('text=Invitación enviada');
+  check(true, 'Leo queda como invitado');
+  await page.evaluate(() => window.KLEN.sb.auth.signOut());
+  await page.goto(base + '/#/unirme/' + invTok); await page.waitForSelector('text=Hola, Leo');
+  check(await page.isVisible('text=Barbería Martín'), 'Leo abre el enlace y ve quién lo invita'); await shot('16b-unirme');
+  await page.fill('#em', 'leo@ejemplo.com'); await page.fill('#pw', 'clave1234'); await page.click('#go');
+  await page.waitForSelector('.adm-head >> text=tu agenda');
+  check(await page.evaluate(() => window.__MOCKDB.pros.find((p) => p.id === 'p-2').user != null), 'Leo crea su usuario y queda en el negocio');
+  check(!(await page.isVisible('nav >> text=Ajustes')) && !(await page.isVisible('nav >> text=Números')), 'Leo no ve Ajustes ni Números');
+  check(!(await page.isVisible('text=Lucas')), 'Leo ve sólo sus turnos');
+  await shot('16-agenda-profesional');
+  await page.click('[data-act=salir]'); await page.waitForSelector('#em');
+  await page.fill('#em', 'dueno@ejemplo.com'); await page.fill('#pw', 'clave1234'); await page.click('#go'); await page.waitForSelector('.adm-head');
+  await page.goto(base + '/#/panel/ajustes/equipo'); await page.waitForSelector('[data-act=quitaracc]');
+  check(await page.isVisible('text=Entra con su usuario'), 'el dueño ve que Leo ya entra'); await shot('16c-equipo');
+  await page.click('[data-act=quitaracc]'); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('text=ya no entra al panel');
+  check(await page.evaluate(() => !window.__MOCKDB.pros.find((p) => p.id === 'p-2').user), 'y le puede sacar el acceso');
+
   console.log('--- Salir y plataforma');
   await page.goto(base + '/#/panel/ajustes/cuenta'); await page.waitForSelector('[data-act=salir]');
   await page.click('[data-act=salir]'); await page.waitForSelector('#em');
