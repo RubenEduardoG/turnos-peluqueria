@@ -259,13 +259,13 @@
   var R = null; // estado de la reserva en curso
   async function viewNegocio(slug) {
     var H = location.hash;
-    if (!R || R.slug !== slug) {
+    if (!R || R.slug !== slug || (R.step === 'servicio' && Date.now() - R.t > 60000)) {
       loading();
       var b;
       try { b = await rpc('negocio_bundle', { p_slug: slug }); }
       catch (e) { return H === location.hash && fail(e); }
       if (H !== location.hash) return;
-      R = { slug: slug, b: b, pro: null, step: 'servicio' };
+      R = { slug: slug, b: b, pro: null, step: 'servicio', t: Date.now() };
     }
     var n = R.b.negocio; setTheme(n.color_principal, n.color_texto, n.estilo);
     document.title = n.nombre + ' · Reservá tu turno';
