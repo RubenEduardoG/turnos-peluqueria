@@ -521,6 +521,7 @@
       '<label class="field">Link de pago para señas (opcional)<input type="url" id="ds" placeholder="https://mpago.la/..." value="' + esc(s.deposit_link || '') + '"><span class="hint">Por ejemplo tu link de Mercado Pago. K-len no cobra ni guarda tarjetas.</span></label>' +
       '<label class="field">¿Con cuántos días de anticipación pueden reservar?<input type="number" id="dmax" min="1" max="90" value="' + (s.max_booking_days_ahead || 5) + '"></label>' +
       '<label class="field">Pueden cancelar o cambiar hasta (horas antes)<input type="number" id="dcan" min="0" max="72" value="' + Math.round((s.min_cancel_notice_minutes || 0) / 60) + '"></label>' +
+      '<label class="row-between"><span><b style="font-size:15px;display:block">Recibir reservas online</b><span class="small">Si lo apagás, tu página se ve pero nadie puede sacar turno.</span></span><span class="switch"><input type="checkbox" id="donl"' + (s.booking_enabled !== false ? ' checked' : '') + '><span></span></span></label>' +
       '<label class="row-between"><span><b style="font-size:15px;display:block">Confirmar las reservas solas</b><span class="small">Si lo apagás, cada reserva te queda "pendiente" hasta que la confirmes.</span></span><span class="switch"><input type="checkbox" id="dauto"' + (s.auto_confirm ? ' checked' : '') + '><span></span></span></label>' +
       '<label class="row-between"><span><b style="font-size:15px;display:block">Lista de espera automática</b><span class="small">Si alguien cancela, se ofrece el horario a quien quería venir antes.</span></span><span class="switch"><input type="checkbox" id="dlis"' + (s.offers_mode !== 'off' ? ' checked' : '') + '><span></span></span></label>' +
       '<p class="note err" id="der" hidden></p><button type="submit" class="btn primary sm">Guardar datos</button></form></section>'];
@@ -604,7 +605,7 @@
         address: $('#da').value.trim() || null, about: $('#dd').value.trim() || null, instagram: $('#di').value.trim().replace(/^@/, '') || null,
         deposit_link: dep || null, max_booking_days_ahead: maxd,
         min_cancel_notice_minutes: can * 60, min_reschedule_notice_minutes: can * 60,
-        auto_confirm: $('#dauto').checked, offers_mode: $('#dlis').checked ? 'auto' : 'off'
+        booking_enabled: $('#donl').checked, auto_confirm: $('#dauto').checked, offers_mode: $('#dlis').checked ? 'auto' : 'off'
       }).eq('id', s.id);
       if (r.error) return err(er, r.error);
       er.hidden = true; toast('Datos guardados.'); viewNegocio();

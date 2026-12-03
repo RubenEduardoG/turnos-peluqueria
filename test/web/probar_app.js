@@ -145,6 +145,11 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/panel/ajustes/datos'); await page.waitForSelector('#dn');
   await page.fill('#dn', 'Barbería Martín Palermo'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
   check(await page.evaluate(() => window.__MOCKDB.shops[0].business_name === 'Barbería Martín Palermo'), 'guarda los datos del negocio');
+  check(await page.isChecked('#donl'), 'el negocio arranca recibiendo reservas online');
+  await page.click('label:has(#donl) .switch'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
+  check(await page.evaluate(() => window.__MOCKDB.shops[0].booking_enabled === false), 'puede pausar las reservas online');
+  await page.waitForSelector('#donl'); await page.click('label:has(#donl) .switch'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
+  check(await page.evaluate(() => window.__MOCKDB.shops[0].booking_enabled === true), 'y volver a prenderlas');
   await shot('09-negocio');
 
   console.log('--- Diseño de la página');
