@@ -3,6 +3,6 @@
   "target": {
     "namespace": "android_app",
     "package_name": "ar.com.klen.app",
-    "sha256_cert_fingerprints": ["REEMPLAZAR_CON_LA_HUELLA_SHA256_DE_PLAY_CONSOLE"]
+    "sha256_cert_fingerprints": ["22:FA:D3:51:C7:EE:FD:49:BB:23:57:41:D4:06:D8:18:93:C3:07:47:07:EF:95:3A:92:1F:4E:F5:CA:C1:D9:9D"]
   }
 }]
