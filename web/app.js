@@ -153,7 +153,20 @@
 
   // Vista: HTML + acciones por data-act
   var actions = {};
-  function render(html, acts) { actions = acts || {}; app.innerHTML = html; window.scrollTo(0, 0); }
+  function render(html, acts) { actions = acts || {}; app.innerHTML = html; marca(); window.scrollTo(0, 0); }
+  // Logo de K-len que lleva al inicio, en todas las pantallas menos el inicio
+  // (que ya lo muestra grande) y las que tienen el ícono grande arriba.
+  function marca() {
+    if (app.querySelector('.home, svg[width="64"], svg[width="56"]')) return;
+    var a = document.createElement('a');
+    a.className = 'kmark'; a.href = '#/'; a.setAttribute('aria-label', 'Ir al inicio de K-len');
+    a.innerHTML = ICON(24) + '<span>K<i>-</i>len</span>';
+    var head = app.querySelector('.head, .adm-head, .bizhead');
+    if (head && head.classList.contains('head')) { head.appendChild(a); return; }
+    if (head) { a.classList.add('sobre'); head.insertBefore(a, head.firstChild); return; }
+    var bar = document.createElement('div'); bar.className = 'head kbar'; bar.appendChild(a);
+    app.insertBefore(bar, app.firstChild);
+  }
   app.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act]'); if (!t || !app.contains(t)) return;
     var f = actions[t.getAttribute('data-act')]; if (f) { e.preventDefault(); f(t, e); }

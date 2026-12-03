@@ -250,3 +250,16 @@ table.list td,table.list th{padding:10px 6px;border-bottom:1px solid var(--line)
 @media (min-width:1200px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .credito{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted)}.credito b{font-weight:600;color:var(--ink)}
+
+/* Logo de K-len para volver al inicio */
+.kmark{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px 4px 5px;border-radius:999px;
+  color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;letter-spacing:-.3px;line-height:1;
+  background:color-mix(in srgb,currentColor 7%,transparent);transition:background .15s}
+.kmark svg{border-radius:7px;width:24px;height:24px}
+.kmark i{font-style:normal;color:var(--coral)}
+.kmark:hover,.kmark:focus-visible{background:color-mix(in srgb,currentColor 13%,transparent)}
+.kmark.sobre{align-self:flex-end;margin:0 0 auto;color:inherit;font-size:14px;background:color-mix(in srgb,currentColor 15%,transparent)}
+.bizhead.has-cover .kmark.sobre{background:rgba(10,8,25,.35);color:#fff;backdrop-filter:blur(6px)}
+.adm-head .kmark.sobre{margin-bottom:-6px}
+.kbar{padding-bottom:0}
+.kbar+.pad.top{padding-top:10px}
