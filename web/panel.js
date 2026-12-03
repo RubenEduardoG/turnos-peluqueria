@@ -715,10 +715,10 @@
   function sheetSvc(eq, sv) {
     var pros = eq.profesionales.filter(function (p) { return p.activo; }).map(function (p) { return p.id; }), sel = pros.slice();
     var chips = function () { return eq.profesionales.map(function (p) { return '<button type="button" class="chip sm acc" data-act="p" data-p="' + p.id + '" aria-pressed="' + (sel.indexOf(p.id) !== -1) + '">' + esc(p.nombre) + '</button>'; }).join(''); };
-    var durs = [10, 15, 20, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240];
+    var durs = [10, 15, 20, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240, 300, 360, 480];
     if (sv && durs.indexOf(sv.duracion) === -1) durs.push(sv.duracion);
     K.sheet('<h2 class="h2">' + (sv ? 'Editar servicio' : 'Agregar servicio') + '</h2><label class="field">Nombre<input type="text" id="sn" maxlength="80" value="' + esc(sv ? sv.nombre : '') + '"></label>' +
-      '<div class="grid2"><label class="field">Duración<select id="sd">' + opts(durs.sort(function (a, b) { return a - b; }).map(function (d) { return [d, d + ' min']; }), sv ? sv.duracion : 30) + '</select></label>' +
+      '<div class="grid2"><label class="field">Duración<select id="sd">' + opts(durs.sort(function (a, b) { return a - b; }).map(function (d) { return [d, d < 60 || d % 60 ? (d >= 60 ? Math.floor(d / 60) + ' h ' + d % 60 + ' min' : d + ' min') : d / 60 + (d === 60 ? ' hora' : ' horas')]; }), sv ? sv.duracion : 30) + '</select></label>' +
       '<label class="field">Precio<input type="text" inputmode="numeric" id="sp" value="' + (sv ? Math.round(sv.precio) : '') + '" placeholder="$"></label></div>' +
       (sv ? '<label class="field">Seña (opcional)<input type="text" inputmode="numeric" id="ss" placeholder="Sin seña"></label><label class="field">Descripción (opcional)<input type="text" id="sx" maxlength="500"></label>' : '<p class="label">¿Quién lo hace?</p><div class="chips" id="sc">' + chips() + '</div>') +
       '<p class="note err" id="se" hidden></p><button type="button" class="btn primary" data-act="ok">' + (sv ? 'Guardar' : 'Agregar') + '</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
