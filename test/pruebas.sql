@@ -115,8 +115,20 @@ select t_err('select super_negocios()', 'permission denied', 'anon no usa el pan
 select t_ok((select count(*) from t_h(:S60, 2)) = 18, 'Profesional Uno: 18 horarios de 60 min (con descanso)');
 select t_ok((select count(*) from t_h(:S60, 2, :F2)) = 0, 'Profesional Dos no hace el servicio de 60');
 select t_ok((select count(*) from t_h(:S30, 2, :F2)) = 8, 'Profesional Dos: 8 horarios de 30 min a la mañana');
-select t_err(format('select horarios_disponibles(''negocio-a'', %L, null, %L)', :S30, t_d(2)), 'PROFESIONAL_REQUERIDO',
-             'con dos profesionales hay que elegir uno');
+select t_ok((select count(*) from horarios_disponibles('negocio-a', :S30, null, t_d(2)))
+            = (select count(*) from (select * from t_h(:S30, 2) union select * from t_h(:S30, 2, :F2)) x),
+            'con cualquiera se ven los horarios libres de los dos profesionales');
+select t_ok((select horarios from dias_disponibles('negocio-a', :S30, null, t_d(2), t_d(2)))
+            = (select count(*) from horarios_disponibles('negocio-a', :S30, null, t_d(2))), 'y los días cuentan esos mismos horarios');
+select t_ok((reservar('negocio-a', :S30, null, t_at('10:00', 25), 'Cualquiera Uno', '5491100000071', null, null, true) ->> 'profesional') is not null
+            and (reservar('negocio-a', :S30, null, t_at('10:00', 25), 'Cualquiera Dos', '5491100000072', null, null, true) ->> 'profesional') is not null,
+            'dos reservas con cualquiera a la misma hora van a profesionales distintos');
+select t_err(format('select reservar(''negocio-a'', %L, null, %L, ''Cualquiera Tres'', ''5491100000073'', null, null, true)', :S30, t_at('10:00', 25)),
+             'HORARIO_NO_DISPONIBLE', 'la tercera a esa hora ya no entra');
+:ROOT
+select t_ok((select count(distinct professional_id) from agenda where lower(period) = t_at('10:00', 25)) = 2
+            and (select count(*) from agenda where lower(period) = t_at('10:00', 25)) = 2, 'cada uno quedó con su turno');
+:ANON
 select t_ok((select count(*) from t_h(:S60, 40)) = 0, 'no más allá del límite de días');
 
 \echo '--- 4. Reservas (día +2, Profesional Uno)'
