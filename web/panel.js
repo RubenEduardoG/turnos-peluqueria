@@ -8,7 +8,16 @@
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   async function getSession() { var r = await sb.auth.getSession(); P.session = r.data.session; return P.session; }
-  async function loadMe(force) { if (!P.me || force) P.me = await rpc('mi_negocio'); return P.me; }
+  async function loadMe(force) {
+    if (!P.me || force) {
+      P.me = await rpc('mi_negocio');
+      // Al abrir la app de nuevo, el dueño entra directo a su panel
+      if (P.me && P.me.negocio) K.store.set('inicio', '#/panel');
+      else if (P.me && P.me.plataforma) K.store.set('inicio', '#/plataforma');
+      else K.store.del('inicio');
+    }
+    return P.me;
+  }
   function shop() { return P.me && P.me.negocio; }
   function owner() { return P.me && P.me.rol === 'owner'; }
   function slugify(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
@@ -103,7 +112,7 @@
       '<label class="field">Tu nombre (como te ven los clientes)<input type="text" id="pro" maxlength="60" value="' + esc(pend.pro || '') + '"><span class="hint">Después podés sumar más profesionales.</span></label>' +
       (ses ? '<p class="note ok">Vas a registrar el negocio con la cuenta ' + esc(ses.user.email) + '.</p>' :
         '<label class="field">Email<input type="email" id="em" autocomplete="email" inputmode="email" required></label>' +
-        K.pwField('p1', 'Contraseña (mínimo 8)', 'new-password') + K.pwField('p2', 'Repetí la contraseña', 'new-password')) +
+        K.pwField('p1', 'Contraseña (mínimo 8)', 'new-password')) +
       '<label class="check"><input type="checkbox" id="acepto"><span>Acepto las condiciones del servicio y el <a href="#/privacidad" target="_blank">aviso de privacidad</a>.</span></label>' +
       '<p class="note err" id="er" role="alert" hidden></p><button type="submit" class="btn cta" id="go">Crear mi cuenta</button>' +
       '<p class="small center">¿Ya tenés cuenta? <a href="#/entrar">Entrá acá</a></p></form>');
@@ -122,10 +131,9 @@
       b.disabled = true; b.textContent = 'Creando…';
       try {
         if (!ses) {
-          var em = $('#em').value.trim(), a = $('#p1').value, a2 = $('#p2').value;
+          var em = $('#em').value.trim(), a = $('#p1').value;
           if (!EMAIL_RE.test(em)) throw new Error('Escribí un email válido.');
           if (a.length < 8) throw new Error('Password should be at least');
-          if (a !== a2) throw new Error('Las contraseñas no coinciden.');
           K.store.set('registro', d);
           var r = await sb.auth.signUp({ email: em, password: a, options: { emailRedirectTo: (C.APP_URL || location.origin) + '/' } });
           if (r.error) throw r.error;
@@ -568,7 +576,7 @@
       addpro: function () { sheetAddPro(eq); },
       addsvc: function () { sheetSvc(eq, null); },
       editsvc: function (t) { sheetSvc(eq, svcBy(t.getAttribute('data-s'))); },
-      salir: async function () { await sb.auth.signOut(); P.me = null; P.equipo = null; location.hash = '#/entrar'; },
+      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.equipo = null; location.hash = '#/entrar'; },
       borrar: function () { sheetBorrar(s); }
     });
     // QR
@@ -622,7 +630,7 @@
           var st = sb.storage.from(C.BUCKET || 'negocios'), l = await st.list(s.id);
           if (l.data && l.data.length) await st.remove(l.data.map(function (f) { return s.id + '/' + f.name; }));
         } catch (e) { /* las fotos se limpian igual desde Supabase */ }
-        try { await rpc('eliminar_mi_cuenta', { p_confirmacion: 'ELIMINAR' }); await sb.auth.signOut(); P.me = null; P.equipo = null; close(); toast('Tu cuenta y tu negocio fueron eliminados.'); location.hash = '#/'; }
+        try { await rpc('eliminar_mi_cuenta', { p_confirmacion: 'ELIMINAR' }); await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.equipo = null; close(); toast('Tu cuenta y tu negocio fueron eliminados.'); location.hash = '#/'; }
         catch (e) { b.disabled = false; b.textContent = 'Eliminar definitivamente'; err(bg.querySelector('#ce'), e); }
       }
     });
@@ -919,7 +927,7 @@
       },
       fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
-      salir: async function () { await sb.auth.signOut(); P.me = null; location.hash = '#/entrar'; }
+      salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; location.hash = '#/entrar'; }
     });
     bindAvisos();
   }
@@ -1012,5 +1020,9 @@
   if (authHash) {
     if (/error_description=/.test(location.hash)) { authHash = false; K.fail('El enlace venció o ya se usó. Pedí uno nuevo.', '#/entrar'); }
     else setTimeout(function () { if (authHash) { authHash = false; location.hash = '#/entrar'; } }, 4000);
+  } else if (!location.hash.replace(/^#\/?/, '') && K.store.get('inicio')) {
+    getSession().then(function (ses) {
+      if (ses) location.replace(K.store.get('inicio')); else { K.store.del('inicio'); K.route(); }
+    });
   } else K.route();
 })();

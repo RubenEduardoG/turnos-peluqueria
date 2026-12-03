@@ -244,10 +244,12 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => window.KLEN.sb.auth.signOut());
   await page.goto(base + '/#/registro'); await page.waitForSelector('#nom');
   await page.fill('#nom', 'Estudio Ñandú Nails'); check((await page.inputValue('#slug')) === 'estudio-nandu-nails', 'arma la dirección sola, sin acentos ni ñ');
-  await page.selectOption('#rub', 'unas'); await page.fill('#em', 'luna@ejemplo.com'); await page.fill('#p1', 'clave1234'); await page.fill('#p2', 'otra12345');
+  await page.selectOption('#rub', 'unas'); await page.fill('#em', 'luna@ejemplo.com'); await page.fill('#p1', 'clave');
+  check((await page.locator('#p2').count()) === 0, 'pide la contraseña una sola vez');
   await page.check('#acepto'); await page.click('#go'); await page.waitForSelector('#er:not([hidden])');
-  check((await page.textContent('#er')).includes('no coinciden'), 'avisa si las contraseñas no coinciden');
-  await page.fill('#p2', 'clave1234'); await page.click('#go'); await page.waitForSelector('.adm-head');
+  check((await page.textContent('#er')).includes('8'), 'avisa si la contraseña es corta');
+  await page.fill('#p1', 'clave1234'); await page.click('#go'); await page.waitForSelector('.adm-head');
+  check(await page.evaluate(() => window.KLEN.store.get('inicio') === '#/panel'), 'la próxima vez que abra la app entra directo a su panel');
   check(await page.isVisible('text=esperando aprobación'), 'el negocio nuevo entra al panel esperando aprobación');
   check(await page.isVisible('text=Primeros pasos'), 'le muestra los primeros pasos');
   await shot('12-registro-ok');
