@@ -528,6 +528,7 @@ select t_ok((registrar_negocio('complejo-norte', 'Complejo Norte', null, 'Cancha
 select t_ok((select staff_label from shops where slug = 'complejo-norte') = 'Cancha'
             and exists (select 1 from professionals p join shops s on s.id = p.shop_id where s.slug = 'complejo-norte' and p.name = 'Cancha 1'),
             'y queda con su primera cancha');
+select t_ok((select slot_step_minutes from shops where slug = 'complejo-norte') = 60, 'y sus horarios van de hora en hora');
 
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
