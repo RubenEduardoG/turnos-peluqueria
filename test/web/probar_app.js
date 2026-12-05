@@ -41,6 +41,7 @@ const server = http.createServer((req, res) => {
   console.log('--- Cliente: buscar, reservar y gestionar');
   await page.goto(base + '/');
   await page.waitForSelector('#q');
+  await page.evaluate(() => { window.__MOCKDB.svcs.forEach((x) => { x.deposit = 3000; }); window.__MOCKDB.shops[0].transfer_alias = 'barberia.martin'; });
   check(await page.isVisible('text=Reservá tu turno en segundos'), 'inicio limpio con el logo y el buscador');
   check((await page.locator('.bizcard').count()) === 0, 'sin negocios hasta que el cliente busca');
   await shot('01-inicio');
@@ -64,7 +65,12 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('text=Tu turno quedó reservado');
   const wa = await page.getAttribute('a.btn.wa', 'href');
   check(wa.startsWith('https://wa.me/5491122223333') && decodeURIComponent(wa).includes('Nota: degradé bajo'), 'mensaje de WhatsApp al negocio con todos los datos');
+  check(await page.isVisible('.copybox >> text=barberia.martin'), 'muestra el alias para transferir la seña');
+  await page.click('[data-copiar="barberia.martin"]'); await page.waitForSelector('text=Copiado: barberia.martin');
+  check(true, 'con un toque copia el alias para pegarlo en Mercado Pago');
   await shot('04-listo');
+  await page.evaluate(() => { window.__MOCKDB.svcs.forEach((x) => { x.deposit = null; }); });
+  await page.waitForSelector('#toast', { state: 'hidden' });
   await page.click('text=Ver mis turnos'); await page.waitForSelector('article.card');
   check((await page.locator('article.card').count()) === 1, 'el turno aparece en Mis turnos sin cuenta');
   await shot('05-mis-turnos');
@@ -145,6 +151,10 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/panel/ajustes/datos'); await page.waitForSelector('#dn');
   await page.fill('#dn', 'Barbería Martín Palermo'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
   check(await page.evaluate(() => window.__MOCKDB.shops[0].business_name === 'Barbería Martín Palermo'), 'guarda los datos del negocio');
+  await wait(800); await page.waitForSelector('#dal'); await page.fill('#dal', 'mal alias!'); await page.click('#fd button[type=submit]'); await page.waitForSelector('#der:not([hidden])');
+  check((await page.textContent('#der')).includes('alias'), 'avisa si el alias está mal escrito');
+  await page.fill('#dal', 'martin.barber.mp'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
+  check(await page.evaluate(() => window.__MOCKDB.shops[0].transfer_alias === 'martin.barber.mp'), 'el negocio guarda su alias para transferencias');
   check(await page.isChecked('#donl'), 'el negocio arranca recibiendo reservas online');
   await page.click('label:has(#donl) .switch'); await page.click('#fd button[type=submit]'); await page.waitForSelector('text=Datos guardados.');
   check(await page.evaluate(() => window.__MOCKDB.shops[0].booking_enabled === false), 'puede pausar las reservas online');
@@ -266,6 +276,7 @@ const server = http.createServer((req, res) => {
   check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');
 
   console.log('--- Registro de un negocio nuevo');
+  await wait(1000);
   await page.evaluate(() => window.KLEN.sb.auth.signOut());
   await page.goto(base + '/#/registro'); await page.waitForSelector('#nom');
   await page.fill('#nom', 'Estudio Ñandú Nails'); check((await page.inputValue('#slug')) === 'estudio-nandu-nails', 'arma la dirección sola, sin acentos ni ñ');

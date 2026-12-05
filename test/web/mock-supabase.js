@@ -22,14 +22,14 @@
     svcs: [{ id: 's-1', shop: 'shop-1', name: 'Corte', duration: 30, price: 9000, active: true, deposit: null, description: null }, { id: 's-2', shop: 'shop-1', name: 'Corte + barba', duration: 45, price: 13000, active: true, deposit: null, description: null }, { id: 's-3', shop: 'shop-1', name: 'Barba', duration: 20, price: 6000, active: true, deposit: null, description: null }],
     hours: [], agenda: [], invites: {}, payments: [], tokens: {}, pushes: [], calls: [],
     tpls: [{ id: 't-1', title: 'Imprevisto', body: 'Hola {nombre}, por un imprevisto no vamos a poder atenderte el {dia} a las {hora}. {enlace}' }, { id: 't-2', title: 'Problema de salud', body: 'Hola {nombre}, por un problema de salud no podemos atenderte el {dia} a las {hora}. {enlace}' }],
-    settings: { app_url: 'https://k-len.pages.dev', base: 40000, adicional: 20000, pago_link: 'https://mpago.la/test', contacto_whatsapp: '+5491155551234' }, admins: ['u-super']
+    settings: { app_url: 'https://k-len.pages.dev', base: 40000, adicional: 20000, pago_link: 'https://mpago.la/test', contacto_whatsapp: '+5491155551234', pago_alias: null }, admins: ['u-super']
   };
   [1, 2, 3, 4, 5, 6].forEach(function (d) { DB.hours.push({ pro: 'p-1', dia: d, desde: '09:00', hasta: '20:00' }); DB.hours.push({ pro: 'p-2', dia: d, desde: '09:00', hasta: '13:00' }); });
   DB.hours.push({ pro: 'p-1', dia: 0, desde: '10:00', hasta: '14:00' });
   // Turnos de hoy para el panel
   (function () {
     var d = today(), t0 = Date.now();
-    var add = function (hh, name, svc, pro, mins) { var s = DB.svcs.filter(function (x) { return x.id === svc; })[0], ini = mins != null ? new Date(Math.round((t0 + mins * 60e3) / 1800e3) * 1800e3).toISOString() : at(d, hh); DB.agenda.push({ id: uid(), shop: 'shop-1', pro: pro, kind: 'appointment', status: 'confirmed', start: ini, end: new Date(new Date(ini).getTime() + s.duration * 60e3).toISOString(), svc: svc, svcName: s.name, price: s.price, cliente: name, tel: '5491100000' + (10 + DB.agenda.length), nota: null, token: null }); };
+    var add = function (hh, name, svc, pro, mins) { var s = DB.svcs.filter(function (x) { return x.id === svc; })[0], ini = mins != null ? new Date(Math.max(Math.round((t0 + mins * 60e3) / 1800e3) * 1800e3, Date.parse(at(d, 0)))).toISOString() : at(d, hh); DB.agenda.push({ id: uid(), shop: 'shop-1', pro: pro, kind: 'appointment', status: 'confirmed', start: ini, end: new Date(new Date(ini).getTime() + s.duration * 60e3).toISOString(), svc: svc, svcName: s.name, price: s.price, cliente: name, tel: '5491100000' + (10 + DB.agenda.length), nota: null, token: null }); };
     add(0, 'Lucas', 's-1', 'p-1', -45); add(0, 'Sofía', 's-2', 'p-2', 90); add(0, 'Juan', 's-3', 'p-1', 180);
   })();
   for (var i = 0; i < 25; i++) DB.payments.push({ amount: [9000, 13000, 6000][i % 3], method: ['efectivo', 'transferencia', 'mercado_pago'][i % 3], pro: i % 2 ? 'p-1' : 'p-2', svcName: ['Corte', 'Corte + barba', 'Barba'][i % 3], day: addDays(today(), -(i % 9)) });
@@ -79,7 +79,7 @@
       if (!free) throw 'HORARIO_NO_DISPONIBLE';
       var sv = svc(a.p_service_id), tok = 'tok' + uid(), ap = { id: uid(), shop: s.id, pro: free.pro, kind: 'appointment', status: 'confirmed', start: a.p_inicio, end: new Date(new Date(a.p_inicio).getTime() + sv.duration * 60e3).toISOString(), svc: sv.id, svcName: sv.name, price: sv.price, cliente: a.p_nombre, tel: a.p_telefono, nota: a.p_nota, wants: false };
       DB.agenda.push(ap); DB.tokens[tok] = ap.id;
-      return { id: ap.id, token: tok, estado: 'confirmed', slug: s.slug, inicio: ap.start, fin: ap.end, servicio: sv.name, precio: sv.price, profesional: pro(ap.pro).name, sena: null, link_sena: null };
+      return { id: ap.id, token: tok, estado: 'confirmed', slug: s.slug, inicio: ap.start, fin: ap.end, servicio: sv.name, precio: sv.price, profesional: pro(ap.pro).name, sena: sv.deposit || null, link_sena: sv.deposit ? s.deposit_link : null, alias_sena: sv.deposit ? (s.transfer_alias || null) : null };
     },
     mis_turnos: function (a) {
       return a.p_tokens.map(function (t) { var ap = DB.agenda.filter(function (x) { return x.id === DB.tokens[t]; })[0]; if (!ap) return null; var s = DB.shops.filter(function (x) { return x.id === ap.shop; })[0], vivo = /pending|confirmed/.test(ap.status);
@@ -94,8 +94,9 @@
     mi_abono: function () {
       var s = myShop(); if (!s) throw 'NO_AUTORIZADO'; var n = Math.max(1, DB.pros.filter(function (p) { return p.shop === s.id && p.active; }).length);
       var dias = s.paid_until ? Math.round((new Date(s.paid_until) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) : null;
-      return { profesionales: n, base: DB.settings.base, adicional: DB.settings.adicional, monto: DB.settings.base + DB.settings.adicional * (n - 1), estado: s.status, vence: s.paid_until, dias_restantes: dias, pago_link: DB.settings.pago_link, contacto_whatsapp: DB.settings.contacto_whatsapp };
+      return { profesionales: n, base: DB.settings.base, adicional: DB.settings.adicional, monto: DB.settings.base + DB.settings.adicional * (n - 1), estado: s.status, vence: s.paid_until, dias_restantes: dias, pago_link: DB.settings.pago_link, contacto_whatsapp: DB.settings.contacto_whatsapp, pago_alias: DB.settings.pago_alias };
     },
+    super_alias: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; DB.settings.pago_alias = a.p_alias; return { pago_alias: a.p_alias }; },
     super_config: function () { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; return DB.settings; },
     super_precios: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; DB.settings.base = a.p_base; DB.settings.adicional = a.p_adicional; DB.settings.pago_link = a.p_pago_link; DB.settings.contacto_whatsapp = a.p_whatsapp; return { base: a.p_base }; },
     mi_negocio: function () {

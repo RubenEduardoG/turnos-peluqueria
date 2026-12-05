@@ -530,5 +530,14 @@ select t_ok((select staff_label from shops where slug = 'complejo-norte') = 'Can
             'y queda con su primera cancha');
 select t_ok((select slot_step_minutes from shops where slug = 'complejo-norte') = 60, 'y sus horarios van de hora en hora');
 
+\echo '--- 26. Pagar por transferencia'
+:SUPER
+select t_err('select super_alias(''con espacios y ñ'')', 'ALIAS_INVALIDO', 'la plataforma no guarda un alias mal escrito');
+select t_ok((super_alias('rg.desarrollos') ->> 'pago_alias') = 'rg.desarrollos', 'la plataforma guarda su alias para cobrar el abono');
+:ADMIN
+update shops set transfer_alias = 'negocio.a.mp' where slug = 'negocio-a';
+select t_ok((mi_abono() ->> 'pago_alias') = 'rg.desarrollos', 'el dueño ve el alias para pagar el abono');
+select t_ok((select transfer_alias from shops where slug = 'negocio-a') = 'negocio.a.mp', 'el dueño guarda su alias para las señas');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

@@ -215,10 +215,10 @@
   }
   function pagarBtns() {
     var a = P.abono; if (!a) return '';
-    var b = '';
+    var b = '', al = a.pago_alias ? K.copyBox('Transferí ' + K.money(a.monto) + ' a', a.pago_alias, 'Copialo y pegalo en Mercado Pago o en tu banco. Después avisanos.') : '';
     if (a.pago_link) b += '<a class="btn primary sm" href="' + esc(a.pago_link) + '" target="_blank" rel="noopener">Pagar ' + K.money(a.monto) + '</a>';
     if (a.contacto_whatsapp) b += '<a class="btn ghost sm" href="' + esc(K.waLink(a.contacto_whatsapp, 'Hola! Ya pagué el abono de K-len de ' + shop().business_name + ' (' + K.money(a.monto) + '). Te paso el comprobante.')) + '" target="_blank" rel="noopener">Avisar que pagué</a>';
-    return b ? '<div class="grid2">' + b + '</div>' : '';
+    return al + (b ? '<div class="grid2">' + b + '</div>' : '');
   }
   function abonoCard() {
     var a = P.abono; if (!a) return '';
@@ -543,6 +543,7 @@
       '<label class="field">Dirección (opcional)<input type="text" id="da" maxlength="200" value="' + esc(s.address || '') + '"></label>' +
       '<label class="field">Descripción corta (opcional)<textarea id="dd" maxlength="500">' + esc(s.about || '') + '</textarea></label>' +
       '<label class="field">Instagram (opcional)<input type="text" id="di" maxlength="60" placeholder="@tunegocio" value="' + esc(s.instagram || '') + '"></label>' +
+      '<label class="field">Alias o CVU para transferencias (opcional)<input type="text" id="dal" autocapitalize="none" autocomplete="off" placeholder="tu.alias.mp" value="' + esc(s.transfer_alias || '') + '"><span class="hint">Tus clientes lo copian con un botón y lo pegan en Mercado Pago o en su banco. Sin comisión.</span></label>' +
       '<label class="field">Link de pago para señas (opcional)<input type="url" id="ds" placeholder="https://mpago.la/..." value="' + esc(s.deposit_link || '') + '"><span class="hint">Por ejemplo tu link de Mercado Pago. K-len no cobra ni guarda tarjetas.</span></label>' +
       '<label class="field">¿Con cuántos días de anticipación pueden reservar?<input type="number" id="dmax" min="1" max="90" value="' + (s.max_booking_days_ahead || 5) + '"></label>' +
       '<label class="field">Pueden cancelar o cambiar hasta (horas antes)<input type="number" id="dcan" min="0" max="72" value="' + Math.round((s.min_cancel_notice_minutes || 0) / 60) + '"></label>' +
@@ -643,14 +644,15 @@
     if ($('#upL')) $('#upL').onchange = function () { var f = this.files[0]; this.value = ''; if (f) fotos(f, 'logo'); };
     if ($('#fd')) $('#fd').onsubmit = async function (ev) {
       ev.preventDefault();
-      var er = $('#der'), dep = $('#ds').value.trim();
+      var er = $('#der'), dep = $('#ds').value.trim(), ali = $('#dal').value.replace(/\s/g, '');
+      if (ali && !/^([A-Za-z0-9.-]{6,20}|[0-9]{22})$/.test(ali)) return err(er, K.ERR.ALIAS_INVALIDO);
       if ($('#dn').value.trim().length < 2) return err(er, 'Escribí el nombre del negocio.');
       if (dep && !/^https:\/\/\S+$/.test(dep)) return err(er, 'El link de pago tiene que empezar con https://');
       var maxd = Math.min(Math.max(parseInt($('#dmax').value, 10) || 5, 1), 90), can = Math.min(Math.max(parseInt($('#dcan').value, 10) || 0, 0), 72);
       var r = await sb.from('shops').update({
         business_name: $('#dn').value.trim(), business_type: $('#dr').value, whatsapp_phone: normTel($('#dw').value) || null,
         address: $('#da').value.trim() || null, about: $('#dd').value.trim() || null, instagram: $('#di').value.trim().replace(/^@/, '') || null,
-        deposit_link: dep || null, max_booking_days_ahead: maxd,
+        deposit_link: dep || null, transfer_alias: ali || null, max_booking_days_ahead: maxd,
         min_cancel_notice_minutes: can * 60, min_reschedule_notice_minutes: can * 60,
         booking_enabled: $('#donl').checked, auto_confirm: $('#dauto').checked, offers_mode: $('#dlis').checked ? 'auto' : 'off'
       }).eq('id', s.id);
@@ -937,6 +939,7 @@
       '<section class="card stack"><b>Precios y cobro</b><span class="small">El primer profesional paga el precio base y cada profesional extra, el adicional.</span>' +
       '<div class="grid2"><label class="field">Precio base<input type="text" inputmode="numeric" id="pb" value="' + esc(cf.base != null ? Math.round(cf.base) : 40000) + '"></label><label class="field">Por profesional extra<input type="text" inputmode="numeric" id="pa" value="' + esc(cf.adicional != null ? Math.round(cf.adicional) : 20000) + '"></label></div>' +
       '<label class="field">Link de pago (Mercado Pago)<input type="url" id="pl" placeholder="https://mpago.la/..." value="' + esc(cf.pago_link || '') + '"></label>' +
+      '<label class="field">Tu alias o CVU (transferencias, sin comisión)<input type="text" id="pal" autocapitalize="none" autocomplete="off" placeholder="tu.alias.mp" value="' + esc(cf.pago_alias || '') + '"></label>' +
       '<label class="field">Tu WhatsApp para comprobantes<input type="tel" id="pw2" placeholder="+54 9 11 ..." value="' + esc(cf.contacto_whatsapp || '') + '"></label>' +
       '<button type="button" class="btn ghost sm" data-act="precios">Guardar precios</button></section>' +
       (shop() ? '' : '<button type="button" class="btn ghost sm" data-act="salir">Cerrar sesión</button>') + '<p class="credito">K-len · Desarrollado por <b>RG Desarrollos</b></p></div>' + nav('plataforma'), {
@@ -954,7 +957,7 @@
       },
       precios: async function () {
         var n = function (id) { return +String($(id).value).replace(/\D/g, ''); };
-        try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
+        try { await rpc('super_precios', { p_base: n('#pb'), p_adicional: n('#pa'), p_pago_link: $('#pl').value.trim() || null, p_whatsapp: $('#pw2').value.trim() || null }); await rpc('super_alias', { p_alias: $('#pal').value.trim() || null }); toast('Precios guardados.'); viewPlataforma(); } catch (e) { toast(K.errMsg(e)); }
       },
       perm: function (t) {
         var id = t.getAttribute('data-id'), on = t.getAttribute('data-on') === '1', nom = t.getAttribute('data-n');

@@ -264,3 +264,5 @@ table.list td,table.list th{padding:10px 6px;border-bottom:1px solid var(--line)
 .kbar{padding-bottom:0}
 .kbar+.pad.top{padding-top:10px}
 .acceso{border-top:1px solid var(--line);padding-top:12px;margin-top:2px;gap:10px}
+.copybox{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);border:1px dashed color-mix(in srgb,currentColor 25%,transparent)}
+.copybox .cbv{font-size:17px;letter-spacing:.2px;word-break:break-all}

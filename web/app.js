@@ -55,6 +55,7 @@
     MEDIO_INVALIDO: 'Elegí cómo pagó.',
     MONTO_INVALIDO: 'Revisá el monto.',
     PRECIO_INVALIDO: 'Revisá los precios.',
+    ALIAS_INVALIDO: 'El alias tiene que tener de 6 a 20 letras, números o puntos, o el CVU 22 números.',
     ELEGI_AL_MENOS_UN_SERVICIO: 'Elegí al menos un servicio.',
     ELEGI_AL_MENOS_UN_PROFESIONAL: 'Elegí al menos un profesional.',
     DEBE_QUEDAR_UN_PROFESIONAL: 'Tiene que quedar al menos un profesional activo.',
@@ -172,6 +173,24 @@
   app.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act]'); if (!t || !app.contains(t)) return;
     var f = actions[t.getAttribute('data-act')]; if (f) { e.preventDefault(); f(t, e); }
+  });
+  // Copiar un alias o CVU con un toque, para pegarlo en Mercado Pago o en el banco
+  async function copiar(txt) {
+    try { await navigator.clipboard.writeText(txt); }
+    catch (e) {
+      var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { /* nada */ } ta.remove();
+    }
+    toast('Copiado: ' + txt + '. Pegalo en Mercado Pago o en tu banco.');
+  }
+  function copyBox(label, valor, extra) {
+    return '<div class="copybox"><span class="small">' + esc(label) + '</span><div class="row-between" style="gap:10px"><b class="cbv">' + esc(valor) + '</b>' +
+      '<button type="button" class="btn primary sm" data-copiar="' + esc(valor) + '">Copiar</button></div>' + (extra ? '<span class="small">' + extra + '</span>' : '') + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copiar]'); if (!b) return;
+    e.preventDefault(); copiar(b.getAttribute('data-copiar'));
+    var t = b.textContent; b.textContent = '¡Copiado!'; setTimeout(function () { b.textContent = t; }, 1600);
   });
   app.addEventListener('click', function (e) {
     var b = e.target.closest('[data-eye]'); if (!b) return;
@@ -402,7 +421,9 @@
     var wa = 'Hola ' + n.nombre + '! Reservé un turno por K-len:\n• Nombre: ' + r.nombre + '\n• Servicio: ' + r.servicio + '\n• Con: ' + r.profesional + '\n• Día: ' + diaLargo(r.inicio) + '\n• Hora: ' + hora(r.inicio) + (r.nota ? '\n• Nota: ' + r.nota : '');
     render('<div class="pad top bottom"><div class="note ok" role="status" style="font-weight:600;font-size:16px">' + (r.estado === 'pending' ? '¡Listo! Tu pedido de turno quedó registrado. El negocio lo va a confirmar.' : '¡Listo! Tu turno quedó reservado.') + '</div>' +
       '<div class="card stack" style="gap:6px"><span class="small">' + esc(n.nombre) + '</span><span class="display" style="font-size:30px;font-weight:700">' + esc(diaLargo(r.inicio)) + ' · ' + hora(r.inicio) + '</span><span>' + esc(r.servicio) + (R && R.b && R.b.negocio.rubro === 'canchas' ? ' · ' : ' · con ') + esc(r.profesional) + '</span>' + (Number(r.precio) > 0 ? '<span class="small">' + money(r.precio) + '</span>' : '') + '</div>' +
-      (r.sena ? '<div class="note warn">Este servicio pide una seña de <b>' + money(r.sena) + '</b>.' + (r.link_sena ? ' <a href="' + esc(r.link_sena) + '" target="_blank" rel="noopener">Pagar la seña</a>' : ' El negocio te va a pasar cómo pagarla.') + '</div>' : '') +
+      (r.sena ? '<div class="note warn stack" style="gap:10px"><span>Este servicio pide una seña de <b>' + money(r.sena) + '</b>.' + (r.alias_sena || r.link_sena ? '' : ' El negocio te va a pasar cómo pagarla.') + '</span>' +
+        (r.alias_sena ? copyBox('Transferí la seña a', r.alias_sena, 'Tocá Copiar, abrí Mercado Pago o tu banco y pegalo en "Transferir".') : '') +
+        (r.link_sena ? '<a class="btn ghost sm" href="' + esc(r.link_sena) + '" target="_blank" rel="noopener">' + (r.alias_sena ? 'O pagá con link' : 'Pagar la seña') + '</a>' : '') + '</div>' : '') +
       (n.whatsapp ? '<a class="btn wa sm" target="_blank" rel="noopener" href="' + esc(waLink(n.whatsapp, wa)) + '">Avisar también al negocio por WhatsApp</a>' : '') +
       '<button type="button" class="btn ghost sm" data-act="ics">Agregar a mi calendario</button>' +
       (n.lista_espera_activa ? '<div class="card stack"><b>¿Querés venir antes?</b><span class="small">Si alguien cancela ese día, te avisamos al celular y te ofrecemos el horario primero.</span><button type="button" class="btn outline sm" data-act="early">Avisarme si se libera un turno antes</button></div>' : '') +
@@ -573,7 +594,7 @@
     C: C, sb: sb, $: $, $$: $$, esc: esc, money: money, store: store, toast: toast, ERR: ERR, errMsg: errMsg, rpc: rpc, photoUrl: photoUrl,
     hora: hora, diaLargo: diaLargo, diaCorto: diaCorto, todayISO: todayISO, isoOf: isoOf, addDays: addDays, toTs: toTs,
     RUBROS: RUBROS, ESTADOS: ESTADOS, ICON: ICON, BACK: BACK, setTheme: setTheme, themeVars: themeVars, ESTILOS: ESTILOS, initials: initials, waLink: waLink, link: link,
-    render: render, loading: loading, fail: fail, pwField: pwField, sheet: sheet, pushSubscribe: pushSubscribe, pushSupported: pushSupported, pushEndpoint: pushEndpoint,
+    copyBox: copyBox, copiar: copiar, render: render, loading: loading, fail: fail, pwField: pwField, sheet: sheet, pushSubscribe: pushSubscribe, pushSupported: pushSupported, pushEndpoint: pushEndpoint,
     route: route, panelRoute: null
   };
   window.addEventListener('hashchange', route);
