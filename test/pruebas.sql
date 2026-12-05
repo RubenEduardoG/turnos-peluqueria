@@ -521,5 +521,13 @@ select t_ok((mi_negocio() ->> 'negocio') is null, 'Profesional Dos ya no entra a
 :ROOT
 select t_ok(exists (select 1 from professionals where id = :F2), 'pero sigue en el negocio con sus turnos');
 
+\echo '--- 25. Rubro canchas'
+:OTRO
+select t_ok((registrar_negocio('complejo-norte', 'Complejo Norte', null, 'Cancha 1', 'canchas') ->> 'slug') = 'complejo-norte', 'un complejo de canchas se registra con su rubro');
+:ROOT
+select t_ok((select staff_label from shops where slug = 'complejo-norte') = 'Cancha'
+            and exists (select 1 from professionals p join shops s on s.id = p.shop_id where s.slug = 'complejo-norte' and p.name = 'Cancha 1'),
+            'y queda con su primera cancha');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'

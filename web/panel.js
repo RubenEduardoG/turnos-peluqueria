@@ -23,6 +23,7 @@
   function slugify(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
   function normTel(t) { var d = String(t || '').replace(/\D/g, ''); if (d && d.indexOf('54') !== 0) d = '549' + d.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1'); return d; }
   function opts(list, sel) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+  function esCancha() { var x = shop(); return !!(x && x.business_type === 'canchas'); }
   function rubroOpts(sel) { return opts(Object.keys(K.RUBROS).map(function (k) { return [k, K.RUBROS[k]]; }), sel); }
   function err(box, e) { box.textContent = typeof e === 'string' ? e : K.errMsg(e); box.hidden = false; }
 
@@ -109,7 +110,7 @@
       '<label class="field">Rubro<select id="rub">' + rubroOpts(pend.rubro || 'otro') + '</select></label>' +
       '<label class="field">Tu dirección en K-len<input type="text" id="slug" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(pend.slug || '') + '"><span class="hint" id="slugv"></span></label>' +
       '<label class="field">WhatsApp del negocio<input type="tel" id="wa" inputmode="tel" placeholder="Ej.: 11 2345 6789" value="' + esc(pend.wa || '') + '"></label>' +
-      '<label class="field">Tu nombre (como te ven los clientes)<input type="text" id="pro" maxlength="60" value="' + esc(pend.pro || '') + '"><span class="hint">Después podés sumar más profesionales.</span></label>' +
+      '<label class="field"><span id="prol">' + (pend.rubro === 'canchas' ? 'Nombre de la primera cancha' : 'Tu nombre (como te ven los clientes)') + '</span><input type="text" id="pro" maxlength="60" placeholder="' + (pend.rubro === 'canchas' ? 'Ej.: Cancha 1' : '') + '" value="' + esc(pend.pro || '') + '"><span class="hint" id="proh">' + (pend.rubro === 'canchas' ? 'Después podés sumar las demás canchas.' : 'Después podés sumar más profesionales.') + '</span></label>' +
       (ses ? '<p class="note ok">Vas a registrar el negocio con la cuenta ' + esc(ses.user.email) + '.</p>' :
         '<label class="field">Email<input type="email" id="em" autocomplete="email" inputmode="email" required></label>' +
         K.pwField('p1', 'Contraseña (mínimo 8)', 'new-password')) +
@@ -119,6 +120,12 @@
     var touched = !!pend.slug;
     var upd = function () { $('#slugv').textContent = (C.APP_URL || location.origin).replace(/^https?:\/\//, '') + '/#/' + ($('#slug').value || 'tu-negocio'); };
     $('#nom').addEventListener('input', function () { if (!touched) { $('#slug').value = slugify(this.value); upd(); } });
+    $('#rub').addEventListener('change', function () {
+      var c = this.value === 'canchas';
+      $('#prol').textContent = c ? 'Nombre de la primera cancha' : 'Tu nombre (como te ven los clientes)';
+      $('#proh').textContent = c ? 'Después podés sumar las demás canchas.' : 'Después podés sumar más profesionales.';
+      $('#pro').placeholder = c ? 'Ej.: Cancha 1' : '';
+    });
     $('#slug').addEventListener('input', function () { touched = true; this.value = slugify(this.value); upd(); });
     upd();
     $('#f').onsubmit = async function (ev) {
@@ -338,7 +345,7 @@
       '<label class="field">Nombre del cliente<input type="text" id="nom" maxlength="80" autocomplete="off" required></label>' +
       '<label class="field">Teléfono con WhatsApp<input type="tel" id="tel" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 2345 6789" required></label>' +
       ('contacts' in navigator && 'ContactsManager' in window ? '<button type="button" class="btn ghost sm" data-act="contacto">Elegir de mis contactos</button>' : '') +
-      (pros.length > 1 ? '<label class="field">Profesional<select id="pro">' + opts(pros.map(function (p) { return [p.id, p.nombre]; }), st.pro) + '</select></label>' : '') +
+      (pros.length > 1 ? '<label class="field">' + (esCancha() ? 'Cancha' : 'Profesional') + '<select id="pro">' + opts(pros.map(function (p) { return [p.id, p.nombre]; }), st.pro) + '</select></label>' : '') +
       '<label class="field">Servicio<select id="svc"></select></label>' +
       '<label class="field">Día<input type="date" id="fe" value="' + st.fecha + '"></label>' +
       '<div class="stack" style="gap:8px"><p class="label">Horarios libres</p><div id="hs" class="grid4"></div></div>' +
@@ -516,12 +523,13 @@
     }
     var html = '';
     // Profesionales
-    secs.equipo = ['Equipo y horarios', '<section class="stack"><p class="small">Tocá los servicios para habilitar o sacar lo que hace cada uno.</p>' + eq.profesionales.map(function (p) {
+    var cch = esCancha();
+    secs.equipo = [cch ? 'Canchas y horarios' : 'Equipo y horarios', '<section class="stack"><p class="small">' + (cch ? 'Tocá los servicios para elegir qué se puede reservar en cada cancha.' : 'Tocá los servicios para habilitar o sacar lo que hace cada uno.') + '</p>' + eq.profesionales.map(function (p) {
       var hs = p.horarios.length ? DIAS.filter(function (d) { return p.horarios.some(function (h) { return h.dia === d[0]; }); }).map(function (d) { return d[1] + ' ' + p.horarios.filter(function (h) { return h.dia === d[0]; }).map(function (h) { return h.desde + '–' + h.hasta; }).join(' y '); }).join(' · ') : 'Sin horarios: no recibe reservas';
       return '<article class="card stack' + (p.activo ? '' : ' off') + '"><div class="row-between"><div><b style="font-size:16px;display:block">' + esc(p.nombre) + '</b><span class="small">' + (p.activo ? 'Recibe reservas' : 'En pausa') + '</span></div><span class="switch"><input type="checkbox" data-actpro="' + p.id + '"' + (p.activo ? ' checked' : '') + ' aria-label="Activo: ' + esc(p.nombre) + '"><span></span></span></div>' +
         '<div class="chips">' + eq.servicios.map(function (sv) { var on = p.servicios.indexOf(sv.id) !== -1; return '<button type="button" class="chip sm acc" data-act="ps" data-p="' + p.id + '" data-s="' + sv.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '+ ') + esc(sv.nombre) + '</button>'; }).join('') + '</div>' +
-        '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button>' + accesoPro(p) + '</article>';
-    }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">+ Agregar profesional</button></section>'];
+        '<p class="small">' + esc(hs) + '</p><button type="button" class="btn ghost sm" data-act="horas" data-p="' + p.id + '">Horarios de atención</button>' + (cch ? '' : accesoPro(p)) + '</article>';
+    }).join('') + '<button type="button" class="btn ghost sm" data-act="addpro">' + (cch ? '+ Agregar cancha' : '+ Agregar profesional') + '</button></section>'];
     // Servicios
     secs.servicios = ['Servicios', '<section class="stack">' + (eq.servicios.length ? eq.servicios.map(function (sv) {
       var who = eq.profesionales.filter(function (p) { return p.servicios.indexOf(sv.id) !== -1; }).map(function (p) { return p.nombre; });
@@ -554,7 +562,7 @@
         tile('pagina', A + 'pagina', 'Tu página y QR', '/' + esc(s.slug)) +
         tile('diseno', '#/panel/diseno', 'Diseño', 'Estilo ' + esc(ESTILO_INFO[s.theme || 'vibrante'][0])) +
         tile('fotos', A + 'fotos', 'Fotos', (cover ? 'Con portada' : 'Sin portada') + ' · ' + (logo ? 'con logo' : 'sin logo')) +
-        tile('equipo', A + 'equipo', 'Equipo y horarios', nPro + (nPro === 1 ? ' profesional' : ' profesionales') + (conHor ? '' : ' · faltan horarios'), !conHor) +
+        tile('equipo', A + 'equipo', esCancha() ? 'Canchas y horarios' : 'Equipo y horarios', nPro + (esCancha() ? (nPro === 1 ? ' cancha' : ' canchas') : (nPro === 1 ? ' profesional' : ' profesionales')) + (conHor ? '' : ' · faltan horarios'), !conHor) +
         tile('servicios', A + 'servicios', 'Servicios', nSvc ? nSvc + (nSvc === 1 ? ' activo' : ' activos') : 'Cargá tus servicios', !nSvc) +
         tile('datos', A + 'datos', 'Datos y reglas', 'WhatsApp, dirección, reservas') +
         tile('avisos', A + 'avisos', 'Avisos', avOn ? 'Activados' : 'Apagados') +
@@ -699,7 +707,7 @@
   function sheetAddPro(eq) {
     var sel = eq.servicios.map(function (s) { return s.id; });
     var chips = function () { return eq.servicios.map(function (s) { return '<button type="button" class="chip sm acc" data-act="s" data-s="' + s.id + '" aria-pressed="' + (sel.indexOf(s.id) !== -1) + '">' + esc(s.nombre) + '</button>'; }).join(''); };
-    K.sheet('<h2 class="h2">Agregar profesional</h2><label class="field">Nombre<input type="text" id="pn" maxlength="60"></label><p class="label">¿Qué servicios hace?</p><div class="chips" id="pc">' + (eq.servicios.length ? chips() : '<span class="small">Primero cargá servicios.</span>') + '</div><p class="note err" id="pe" hidden></p>' +
+    K.sheet('<h2 class="h2">' + (esCancha() ? 'Agregar cancha' : 'Agregar profesional') + '</h2><label class="field">Nombre<input type="text" id="pn" maxlength="60"></label><p class="label">¿Qué servicios hace?</p><div class="chips" id="pc">' + (eq.servicios.length ? chips() : '<span class="small">Primero cargá servicios.</span>') + '</div><p class="note err" id="pe" hidden></p>' +
       '<button type="button" class="btn primary" data-act="ok">Agregar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button><p class="small">Después cargale sus horarios de atención.</p>', {
       s: function (b, close, bg) { var id = b.getAttribute('data-s'); sel = sel.indexOf(id) !== -1 ? sel.filter(function (x) { return x !== id; }) : sel.concat([id]); bg.querySelector('#pc').innerHTML = chips(); },
       ok: async function (b, close, bg) {

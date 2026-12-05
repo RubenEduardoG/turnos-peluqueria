@@ -115,7 +115,7 @@
     return new Date(ts).toISOString();
   }
 
-  var RUBROS = { barberia: 'Barbería', peluqueria: 'Peluquería', unas: 'Uñas', estetica: 'Estética', cejas_pestanas: 'Cejas y pestañas', masajes: 'Masajes', spa: 'Spa', depilacion: 'Depilación', maquillaje: 'Maquillaje', tatuajes: 'Tatuajes', salud: 'Salud', psicologia: 'Psicología', nutricion: 'Nutrición', kinesiologia: 'Kinesiología', entrenamiento: 'Entrenamiento', clases: 'Clases', mascotas: 'Mascotas', otro: 'Otro' };
+  var RUBROS = { barberia: 'Barbería', peluqueria: 'Peluquería', unas: 'Uñas', estetica: 'Estética', cejas_pestanas: 'Cejas y pestañas', masajes: 'Masajes', spa: 'Spa', depilacion: 'Depilación', maquillaje: 'Maquillaje', tatuajes: 'Tatuajes', salud: 'Salud', psicologia: 'Psicología', nutricion: 'Nutrición', kinesiologia: 'Kinesiología', entrenamiento: 'Entrenamiento', clases: 'Clases', mascotas: 'Mascotas', canchas: 'Canchas', otro: 'Otro' };
   var ESTADOS = { pending: ['Pendiente', 'warn'], confirmed: ['Confirmado', 'ok'], completed: ['Realizado', 'ok'], no_show: ['No asistió', 'err'], cancelled_by_customer: ['Cancelado', 'off'], cancelled_by_admin: ['Cancelado por el negocio', 'off'] };
 
   var ICON = function (sz) { return '<svg aria-hidden="true" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" style="flex:none"><rect width="100" height="100" rx="26" fill="#1A1530"/><rect x="17" y="22" width="66" height="62" rx="12" fill="none" stroke="#fff" stroke-width="6"/><path d="M29 22h42a12 12 0 0 1 12 12v4H17v-4a12 12 0 0 1 12-12z" fill="#FF7A59"/><rect x="31" y="13" width="7" height="17" rx="3.5" fill="#fff"/><rect x="62" y="13" width="7" height="17" rx="3.5" fill="#fff"/><path d="M38 48v26M40 62l13-13" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M44 65l7 8 15-18" stroke="#FF7A59" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
@@ -301,9 +301,9 @@
     if (!n.reservas_habilitadas) {
       html += '<p class="note warn">Por ahora este negocio no está tomando reservas online.</p>';
     } else {
-      html += '<h2 class="h1">¿Qué te querés hacer?</h2>';
+      html += '<h2 class="h1">' + (n.rubro === 'canchas' ? '¿Qué querés reservar?' : '¿Qué te querés hacer?') + '</h2>';
       if (pros.length > 1) {
-        html += '<div class="stack" style="gap:8px"><p class="label">¿Con quién?</p><div class="chips">' +
+        html += '<div class="stack" style="gap:8px"><p class="label">' + (n.rubro === 'canchas' ? '¿Qué cancha?' : '¿Con quién?') + '</p><div class="chips">' +
           '<button type="button" class="chip" data-act="pro" data-id="" aria-pressed="' + (!R.pro) + '">Cualquiera</button>' +
           pros.map(function (p) { return '<button type="button" class="chip" data-act="pro" data-id="' + p.id + '" aria-pressed="' + (R.pro === p.id) + '">' + esc(p.nombre) + '</button>'; }).join('') + '</div></div>';
       }
@@ -325,7 +325,7 @@
     var n = R.b.negocio, s = R.svc, desde = todayISO(), dias = Math.min(Math.max(n.dias_hacia_adelante || 14, 1), 60);
     var proName = R.pro ? R.b.profesionales.filter(function (p) { return p.id === R.pro; })[0].nombre : null;
     render('<div class="head"><button type="button" class="back" data-act="back" aria-label="Volver">' + BACK + '</button><span class="step">Paso 2 de 3</span></div>' +
-      '<div class="pad"><div><h1 class="h1">Elegí día y horario</h1><p class="sub">' + esc(s.nombre) + ' · ' + s.duracion_min + ' min' + (proName ? ' · con ' + esc(proName) : '') + '</p></div>' +
+      '<div class="pad"><div><h1 class="h1">Elegí día y horario</h1><p class="sub">' + esc(s.nombre) + ' · ' + s.duracion_min + ' min' + (proName ? (R && R.b && R.b.negocio.rubro === 'canchas' ? ' · ' : ' · con ') + esc(proName) : '') + '</p></div>' +
       '<div class="days" id="days" role="group" aria-label="Días"><div class="loading" style="min-height:68px"><span class="spinner"></span></div></div><div id="slots" class="stack"></div></div>' +
       '<div class="foot"><button type="button" class="btn primary" data-act="next" id="next" disabled>Elegí un horario</button></div>', {
       back: function () { R.step = 'servicio'; stepServicio(); },
@@ -401,7 +401,7 @@
     var r = R.res, n = R.b.negocio;
     var wa = 'Hola ' + n.nombre + '! Reservé un turno por K-len:\n• Nombre: ' + r.nombre + '\n• Servicio: ' + r.servicio + '\n• Con: ' + r.profesional + '\n• Día: ' + diaLargo(r.inicio) + '\n• Hora: ' + hora(r.inicio) + (r.nota ? '\n• Nota: ' + r.nota : '');
     render('<div class="pad top bottom"><div class="note ok" role="status" style="font-weight:600;font-size:16px">' + (r.estado === 'pending' ? '¡Listo! Tu pedido de turno quedó registrado. El negocio lo va a confirmar.' : '¡Listo! Tu turno quedó reservado.') + '</div>' +
-      '<div class="card stack" style="gap:6px"><span class="small">' + esc(n.nombre) + '</span><span class="display" style="font-size:30px;font-weight:700">' + esc(diaLargo(r.inicio)) + ' · ' + hora(r.inicio) + '</span><span>' + esc(r.servicio) + ' · con ' + esc(r.profesional) + '</span>' + (Number(r.precio) > 0 ? '<span class="small">' + money(r.precio) + '</span>' : '') + '</div>' +
+      '<div class="card stack" style="gap:6px"><span class="small">' + esc(n.nombre) + '</span><span class="display" style="font-size:30px;font-weight:700">' + esc(diaLargo(r.inicio)) + ' · ' + hora(r.inicio) + '</span><span>' + esc(r.servicio) + (R && R.b && R.b.negocio.rubro === 'canchas' ? ' · ' : ' · con ') + esc(r.profesional) + '</span>' + (Number(r.precio) > 0 ? '<span class="small">' + money(r.precio) + '</span>' : '') + '</div>' +
       (r.sena ? '<div class="note warn">Este servicio pide una seña de <b>' + money(r.sena) + '</b>.' + (r.link_sena ? ' <a href="' + esc(r.link_sena) + '" target="_blank" rel="noopener">Pagar la seña</a>' : ' El negocio te va a pasar cómo pagarla.') + '</div>' : '') +
       (n.whatsapp ? '<a class="btn wa sm" target="_blank" rel="noopener" href="' + esc(waLink(n.whatsapp, wa)) + '">Avisar también al negocio por WhatsApp</a>' : '') +
       '<button type="button" class="btn ghost sm" data-act="ics">Agregar a mi calendario</button>' +

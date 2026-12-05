@@ -269,6 +269,8 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => window.KLEN.sb.auth.signOut());
   await page.goto(base + '/#/registro'); await page.waitForSelector('#nom');
   await page.fill('#nom', 'Estudio Ñandú Nails'); check((await page.inputValue('#slug')) === 'estudio-nandu-nails', 'arma la dirección sola, sin acentos ni ñ');
+  await page.selectOption('#rub', 'canchas');
+  check((await page.textContent('#prol')) === 'Nombre de la primera cancha', 'con el rubro Canchas pide el nombre de la primera cancha');
   await page.selectOption('#rub', 'unas'); await page.fill('#em', 'luna@ejemplo.com'); await page.fill('#p1', 'clave');
   check((await page.locator('#p2').count()) === 0, 'pide la contraseña una sola vez');
   await page.check('#acepto'); await page.click('#go'); await page.waitForSelector('#er:not([hidden])');
