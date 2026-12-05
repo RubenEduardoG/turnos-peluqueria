@@ -2,7 +2,7 @@
 -- Demo · Complejo de canchas de ejemplo para mostrar K-len
 -- Pegá este archivo entero en el SQL Editor de Supabase y tocá Run.
 -- Crea (o rehace) el negocio  complejo-demo : habilitado permanente,
--- 3 canchas, servicios y horarios de ejemplo. Los precios son de ejemplo.
+-- 3 canchas, servicios con seña y horarios de ejemplo. Los precios son de ejemplo.
 -- Página:  https://k-len.pages.dev/#/complejo-demo
 -- =====================================================================
 do $$
@@ -38,12 +38,12 @@ begin
   insert into public.professionals (shop_id, name, sort_order) values (v_shop, 'Cancha 2 · F5', 2) returning id into c2;
   insert into public.professionals (shop_id, name, sort_order) values (v_shop, 'Cancha 3 · F7', 3) returning id into c3;
 
-  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order)
-  values (v_shop, 'Fútbol 5 · 1 hora', 'Cancha de césped sintético con luz. Pecheras incluidas.', 45000, 60, 1) returning id into f5;
-  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order)
-  values (v_shop, 'Fútbol 5 · 1 hora y media', 'Para los que quieren el tercer tiempo adentro de la cancha.', 65000, 90, 2) returning id into f5l;
-  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order)
-  values (v_shop, 'Fútbol 7 · 1 hora', 'Cancha grande de césped sintético con luz.', 70000, 60, 3) returning id into f7;
+  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order, deposit_amount)
+  values (v_shop, 'Fútbol 5 · 1 hora', 'Cancha de césped sintético con luz. Pecheras incluidas.', 45000, 60, 1, 15000) returning id into f5;
+  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order, deposit_amount)
+  values (v_shop, 'Fútbol 5 · 1 hora y media', 'Para los que quieren el tercer tiempo adentro de la cancha.', 65000, 90, 2, 20000) returning id into f5l;
+  insert into public.services (shop_id, name, description, price, duration_minutes, sort_order, deposit_amount)
+  values (v_shop, 'Fútbol 7 · 1 hora', 'Cancha grande de césped sintético con luz.', 70000, 60, 3, 25000) returning id into f7;
 
   insert into public.professional_services (shop_id, professional_id, service_id) values
     (v_shop, c1, f5), (v_shop, c1, f5l), (v_shop, c2, f5), (v_shop, c2, f5l), (v_shop, c3, f7);
