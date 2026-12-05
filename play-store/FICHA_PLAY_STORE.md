@@ -49,7 +49,7 @@ PARA NEGOCIOS
 • Cobrá al terminar cada turno (efectivo, transferencia, Mercado Pago, tarjeta) y mirá cuánta plata entró en el día, la semana o el mes.
 • Panel protegido con email y contraseña.
 
-Primer mes gratis para negocios, sin comisiones por turno.
+Para negocios: alta única y primer mes de mantenimiento gratis, sin comisiones por turno.
 
 Hecho en Argentina.
 ```

@@ -245,7 +245,7 @@
       '<label class="search">' + SEARCH + '<input type="search" id="q" placeholder="Buscá un negocio o servicio" aria-label="Buscar negocio o servicio" autocomplete="off"></label>' +
       '<p class="small center" id="hint">Por ejemplo: corte, masajes, uñas, nutrición</p>' +
       '<div id="res" class="stack" style="width:100%"></div>' +
-      '<a class="home-biz" href="/negocios/">¿Tenés un negocio? <b>Registralo gratis</b></a>' +
+      '<a class="home-biz" href="/negocios/">¿Tenés un negocio? <b>Sumalo a K-len</b></a>' +
       '<a class="home-biz" style="padding-top:0;margin-top:0" href="#/entrar">Entrar al panel de mi negocio</a>' +
       '<p class="credito">Desarrollado por <b>RG Desarrollos</b></p></div>' + clientNav('inicio'));
     var q = $('#q'), timer, seq = 0;

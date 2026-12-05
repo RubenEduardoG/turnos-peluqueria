@@ -104,7 +104,7 @@
     if (ses) { try { await loadMe(true); } catch (e) { /* sigue */ } if (shop()) { location.hash = '#/panel'; return; } }
     var pend = K.store.get('registro', {});
     if (H !== location.hash) return; K.render('<div class="head"><a class="back" href="#/" aria-label="Volver">' + K.BACK + '</a><span class="step">Registrá tu negocio</span></div>' +
-      '<form class="pad bottom" id="f" novalidate><h1 class="h1">Tu agenda online en 5 minutos</h1><p class="sub">Primer mes gratis. Después, $40.000 por mes, y $20.000 por cada profesional extra.</p>' +
+      '<form class="pad bottom" id="f" novalidate><h1 class="h1">Tu agenda online en 5 minutos</h1><p class="sub">Alta única de $40.000 y el primer mes de mantenimiento gratis. Después, $40.000 por mes, y $20.000 por cada profesional extra.</p>' +
       '<label class="field">Nombre del negocio<input type="text" id="nom" maxlength="80" required value="' + esc(pend.nombre || '') + '"></label>' +
       '<label class="field">Rubro<select id="rub">' + rubroOpts(pend.rubro || 'otro') + '</select></label>' +
       '<label class="field">Tu dirección en K-len<input type="text" id="slug" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(pend.slug || '') + '"><span class="hint" id="slugv"></span></label>' +
@@ -218,7 +218,7 @@
     var v = a.vence ? esc(String(a.vence).split('-').reverse().join('/')) : null;
     return '<section class="card stack"><div class="row-between"><b>Tu abono</b><b>' + K.money(a.monto) + '<span class="small"> /mes</span></b></div>' +
       '<p class="small">' + K.money(a.base) + ' el primer profesional' + (a.profesionales > 1 ? ' + ' + (a.profesionales - 1) + ' × ' + K.money(a.adicional) + ' por los demás' : '. Cada profesional extra suma ' + K.money(a.adicional) + '.') + '</p>' +
-      (a.estado === 'pending' ? '<p class="small">Tu primer mes es gratis: arranca cuando aprobemos tu negocio.</p>' : v ? '<p class="small">' + (a.dias_restantes < 0 ? 'Venció el ' + v + '.' : a.dias_restantes <= 5 ? '<b style="color:var(--danger)">Vence el ' + v + '.</b>' : 'Pagado hasta el ' + v + '.') + '</p>' : '') +
+      (a.estado === 'pending' ? '<p class="small">Tu primer mes de mantenimiento es gratis: arranca cuando aprobemos tu negocio.</p>' : v ? '<p class="small">' + (a.dias_restantes < 0 ? 'Venció el ' + v + '.' : a.dias_restantes <= 5 ? '<b style="color:var(--danger)">Vence el ' + v + '.</b>' : 'Pagado hasta el ' + v + '.') + '</p>' : '') +
       pagarBtns() + '</section>';
   }
   async function equipo(force) { if (!P.equipo || force) P.equipo = await rpc('equipo_y_servicios'); return P.equipo; }
@@ -974,7 +974,7 @@
     var ok = '<span style="color:var(--accent-dark);font-weight:700">✓</span>', no = '<span style="color:var(--warn-ink);font-weight:700">•</span>';
     var link = (C.APP_URL || location.origin) + '/#/' + n.slug;
     var aviso = function (vence) {
-      return K.waLink(n.whatsapp, '¡Hola! Ya está activo tu negocio ' + n.nombre + ' en K-len' + (vence ? ', con el primer mes gratis hasta el ' + vence : '') + '. Tus clientes ya pueden reservar acá: ' + link + ' . Cualquier duda, escribime.');
+      return K.waLink(n.whatsapp, '¡Hola! Ya está activo tu negocio ' + n.nombre + ' en K-len' + (vence ? ', con el primer mes de mantenimiento gratis hasta el ' + vence : '') + '. Tus clientes ya pueden reservar acá: ' + link + ' . Cualquier duda, escribime.');
     };
     var cuerpo = function () {
       var st = estadoNeg(n);
