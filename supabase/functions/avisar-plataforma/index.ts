@@ -1,6 +1,6 @@
 // K-len · Edge Function "avisar-plataforma"
 // Manda al administrador de K-len los avisos de platform_outbox (por ahora:
-// "se registró un negocio nuevo") por email y, si hay claves VAPID, por push.
+// "se registró un negocio nuevo") por email, por WhatsApp (CallMeBot) y por push.
 // La dispara un Database Webhook de Supabase cada vez que entra un aviso.
 // Sólo procesa la cola: no recibe datos de afuera, así que llamarla de más no hace daño.
 //
@@ -9,12 +9,16 @@
 //   AVISOS_FROM        opcional. Sin dominio propio dejá el de prueba:
 //                      "K-len <onboarding@resend.dev>" (sólo manda a tu propio email de Resend)
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT  opcionales, para el push
+//   WHATSAPP_AVISOS    opcional, para recibir un WhatsApp: tu número con código de país
+//                      (+5491153286242) y la clave de CallMeBot separados por coma:
+//                      "+5491153286242,123456". La clave se pide gratis en callmebot.com.
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
 const RESEND = Deno.env.get('RESEND_API_KEY') ?? '';
 const FROM = Deno.env.get('AVISOS_FROM') ?? 'K-len <onboarding@resend.dev>';
+const [WA_TEL, WA_KEY] = (Deno.env.get('WHATSAPP_AVISOS') ?? '').split(',').map((x) => x.trim());
 const VAPID_PUB = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
 const VAPID_PRIV = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 if (VAPID_PUB && VAPID_PRIV) {
@@ -65,6 +69,13 @@ Deno.serve(async () => {
         body: JSON.stringify({ from: FROM, to: emails, subject: n.title, html: html(n.title, n.body, url), text: `${n.body}\n\n${url}` }),
       });
       if (r.ok) ok = true; else err = `email ${r.status}: ${(await r.text()).slice(0, 200)}`;
+    }
+    if (WA_TEL && WA_KEY) {
+      try {
+        const q = new URLSearchParams({ phone: WA_TEL, apikey: WA_KEY, text: `${n.title}\n${n.body}\n${url}` });
+        const r = await fetch(`https://api.callmebot.com/whatsapp.php?${q}`);
+        if (r.ok) ok = true; else err = err || `whatsapp ${r.status}`;
+      } catch (e) { err = err || `whatsapp: ${String((e as Error).message ?? e).slice(0, 150)}`; }
     }
     if (VAPID_PUB && VAPID_PRIV) {
       for (const s of subs ?? []) {
