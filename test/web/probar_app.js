@@ -14,12 +14,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let fallos = 0, oks = 0;
 function check(cond, msg) { if (cond) { oks++; console.log('OK  ' + msg); } else { fallos++; console.log('FALLO  ' + msg); } }
 
+// Las mismas cabeceras de seguridad que publica Cloudflare (web/_headers), así la prueba falla si algo choca con la CSP
+const CSP = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8').match(/Content-Security-Policy: (.+)/)[1].replace('http://localhost', '');
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); return res.end('no'); }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Content-Security-Policy': CSP });
+  // supabase-js se reemplaza por el simulador: sin esto la huella (SRI) lo bloquea, como debe ser
+  if (p === '/index.html') return res.end(fs.readFileSync(f, 'utf8').replace(/ integrity="[^"]+"/, ''));
   fs.createReadStream(f).pipe(res);
 });
 
@@ -319,6 +323,14 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head'); await shot('15-compu-agenda');
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'el panel no se sale de la pantalla');
 
+  // Página /negocios/: el menú del celular tiene que abrir con la CSP puesta
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/negocios/');
+  await page.click('#menuBtn');
+  check(await page.evaluate(() => !document.getElementById('mmenu').hidden), '/negocios/: el menú del celular abre (sin script en línea bloqueado)');
+  const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  check(/supabase-js@\d+\.\d+\.\d+\/[^"]+" integrity="sha384-/.test(idx), 'supabase-js con versión fija y huella de integridad');
+  check(/Strict-Transport-Security: max-age=\d{7,}/.test(fs.readFileSync(path.join(ROOT, '_headers'), 'utf8')), 'el sitio pide HTTPS siempre (HSTS)');
   check(errores.length === 0, 'sin errores de JavaScript' + (errores.length ? ': ' + errores.join(' | ') : ''));
   await browser.close(); server.close();
   console.log(`\n${oks} OK, ${fallos} fallos`);

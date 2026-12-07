@@ -301,12 +301,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
     <span><a href="#preguntas">Preguntas</a> · <a href="/">Demo</a></span>
   </div>
 </footer>
-<script>
-(function () {
-  var b = document.getElementById('menuBtn'), m = document.getElementById('mmenu');
-  b.addEventListener('click', function () { var open = m.hidden; m.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
-  m.addEventListener('click', function (e) { if (e.target.closest('a')) { m.hidden = true; b.setAttribute('aria-expanded', 'false'); } });
-})();
-</script>
+<script src="/negocios/menu.js"></script>
 </body>
 </html>

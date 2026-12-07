@@ -161,8 +161,8 @@ select t_ok((select estado_sena from mis_turnos(array[:'tok_ana'])) = 'paid', 'e
 select t_ok(not exists (select 1 from t_h(:S30, 3) h where h = t_at('17:00', 3)), '17:00 ocupado por el tiempo extra');
 
 \echo '--- 6. Lista de espera: Martín cancela → Facundo → cascada a Juan'
-select registrar_push(:'tok_facundo', 'https://push.example/facundo', repeat('k', 40), repeat('a', 16)) is not null as x \gset
-select registrar_push(:'tok_juan', 'https://push.example/juan', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+select registrar_push(:'tok_facundo', 'https://fcm.googleapis.com/fcm/send/facundo', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+select registrar_push(:'tok_juan', 'https://fcm.googleapis.com/fcm/send/juan', repeat('k', 40), repeat('a', 16)) is not null as x \gset
 select t_err(format('select preferencia_adelanto(%L, true)', :'tok_lucas'), 'NECESITA_NOTIFICACIONES', 'sin notificaciones no hay aviso de adelanto');
 select preferencia_adelanto(:'tok_facundo', true) is not null as x \gset
 select preferencia_adelanto(:'tok_juan', true) is not null as x \gset
@@ -253,7 +253,7 @@ select t_ok((select cortes_realizados from mis_turnos(array[:'tok_lucas'])) = 1
 
 \echo '--- 10. Bloquear y avisar (por profesional)'
 :ADMIN
-select admin_registrar_push('https://push.example/admin-a', repeat('k', 40), repeat('a', 16)) is not null as x \gset
+select admin_registrar_push('https://fcm.googleapis.com/fcm/send/admin-a', repeat('k', 40), repeat('a', 16)) is not null as x \gset
 :ANON
 select reservar('negocio-a', :S30, :F1, t_at('10:00', 3), 'Diego', '5491100000012', null, null, true) ->> 'token' as tok_diego \gset
 select reservar('negocio-a', :S30, :F2, t_at('10:00', 3), 'Eva',   '5491100000013', null, null, true) ->> 'token' as tok_eva \gset
@@ -499,12 +499,12 @@ select t_ok(length(config_publica() ->> 'vapid_public') = 87, 'la app lee la cla
 
 \echo '--- 23. Apagar los avisos de un celular'
 :ADMIN
-select admin_registrar_push('https://push.ejemplo/abc', repeat('p', 40), repeat('a', 16)) is not null as x \gset
-select t_ok((admin_quitar_push('https://push.ejemplo/abc') ->> 'quitados')::int = 1, 'el dueño apaga los avisos de su celular');
-select t_ok((admin_quitar_push('https://push.ejemplo/abc') ->> 'quitados')::int = 0, 'apagarlos dos veces no falla');
+select admin_registrar_push('https://fcm.googleapis.com/fcm/send/abc', repeat('p', 40), repeat('a', 16)) is not null as x \gset
+select t_ok((admin_quitar_push('https://fcm.googleapis.com/fcm/send/abc') ->> 'quitados')::int = 1, 'el dueño apaga los avisos de su celular');
+select t_ok((admin_quitar_push('https://fcm.googleapis.com/fcm/send/abc') ->> 'quitados')::int = 0, 'apagarlos dos veces no falla');
 :SUPER
-select super_guardar_push('https://push.ejemplo/plat', repeat('p', 40), repeat('a', 16)) is not null as x \gset
-select t_ok((super_quitar_push('https://push.ejemplo/plat') ->> 'quitados')::int = 1, 'el administrador apaga sus avisos');
+select super_guardar_push('https://fcm.googleapis.com/fcm/send/plat', repeat('p', 40), repeat('a', 16)) is not null as x \gset
+select t_ok((super_quitar_push('https://fcm.googleapis.com/fcm/send/plat') ->> 'quitados')::int = 1, 'el administrador apaga sus avisos');
 :ADMIN
 select t_err($$select super_quitar_push('x')$$, 'NO_AUTORIZADO', 'un dueño no toca los avisos de la plataforma');
 
@@ -538,6 +538,85 @@ select t_ok((super_alias('rg.desarrollos') ->> 'pago_alias') = 'rg.desarrollos',
 update shops set transfer_alias = 'negocio.a.mp' where slug = 'negocio-a';
 select t_ok((mi_abono() ->> 'pago_alias') = 'rg.desarrollos', 'el dueño ve el alias para pagar el abono');
 select t_ok((select transfer_alias from shops where slug = 'negocio-a') = 'negocio.a.mp', 'el dueño guarda su alias para las señas');
+
+\echo '--- 27. Revisión de seguridad'
+:ADMIN
+select t_err(format('insert into professionals (shop_id, name, user_id) values ((select id from shops where slug = ''negocio-a''), ''Intruso'', %L)', '00000000-0000-0000-0000-00000000c003'),
+             'permission denied', 'un dueño no puede vincular la cuenta de otra persona a un profesional');
+:ROOT
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000f0099') on conflict do nothing;
+update professionals set user_id = '00000000-0000-0000-0000-0000000f0099' where id = :F2;
+reset role; set request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000f0099"}'; set role authenticated;
+select t_ok(my_professional_id() is null, 'una cuenta vinculada a mano pero sin ser miembro no figura como profesional');
+:ROOT
+update professionals set user_id = null where id = :F2;
+insert into shop_members (shop_id, user_id, role) select shop_id, '00000000-0000-0000-0000-00000000d004', 'professional' from professionals where id = :F2 on conflict do nothing;
+update professionals set user_id = '00000000-0000-0000-0000-00000000d004' where id = :F2;
+:PROF2
+select t_ok(my_professional_id() = :F2, 'un profesional miembro sigue viéndose como tal');
+select t_ok((select count(*) from customers) = 0, 'un profesional no lee la tabla de clientes (teléfonos)');
+:ADMIN
+select t_ok((select count(*) from customers) > 0, 'el dueño sí lee sus clientes');
+:ROOT
+update shops set max_active_appointments_per_phone = null where slug = 'negocio-a';
+:ANON
+select reservar('negocio-a', :S30, :F1, t_at('09:00', 5), 'Spam', '5491199990000', null, null, true) is not null as x \gset
+select reservar('negocio-a', :S30, :F1, t_at('09:30', 5), 'Spam', '5491199990000', null, null, true) is not null as x \gset
+select reservar('negocio-a', :S30, :F1, t_at('11:00', 5), 'Spam', '5491199990000', null, null, true) is not null as x \gset
+select reservar('negocio-a', :S30, :F1, t_at('11:30', 5), 'Spam', '5491199990000', null, null, true) is not null as x \gset
+select t_err(format('select reservar(%L, %L, %L, %L, %L, %L, null, null, true)', 'negocio-a', :S30, :F1, t_at('12:00', 5), 'Spam', '5491199990000'),
+             'LIMITE_DE_TURNOS', 'un mismo teléfono no puede tener más de 4 turnos activos');
+:ROOT
+update agenda set created_at = now() - interval '1 hour' where shop_id = (select id from shops where slug = 'negocio-a');
+:ANON
+do $$
+declare ok int := 0; frenada boolean := false; d int; h timestamptz; pro uuid;
+begin
+  <<fuera>>
+  for d in 8..12 loop
+    foreach pro in array array['00000000-0000-0000-0000-0000000000f1'::uuid, '00000000-0000-0000-0000-0000000000f2'::uuid] loop
+      for h in select x from t_h('00000000-0000-0000-0000-000000000030'::uuid, d, pro) x loop
+        begin
+          perform reservar('negocio-a', '00000000-0000-0000-0000-000000000030'::uuid, pro, h, 'Bot', '54911777' || lpad(ok::text, 5, '0'), null, null, true);
+          ok := ok + 1;
+        exception when others then
+          if sqlerrm like '%DEMASIADAS_RESERVAS%' then frenada := true; exit fuera; end if;
+        end;
+      end loop;
+    end loop;
+  end loop;
+  perform t_ok(frenada and ok = 30, format('más de 30 reservas online en 10 minutos se frenan (pasaron %s)', ok));
+end $$;
+:ROOT
+update agenda set created_at = now() - interval '1 hour' where shop_id = (select id from shops where slug = 'negocio-a');
+:ANON
+select t_err(format('select registrar_push(%L, %L, %L, %L)', :'tok_facundo', 'https://169.254.169.254/latest', repeat('k', 40), repeat('a', 16)),
+             'AVISO_INVALIDO', 'los avisos no aceptan direcciones que no sean de un servicio de push');
+:ADMIN
+select t_err(format('select admin_registrar_push(%L, %L, %L)', 'https://mi-servidor.com/x', repeat('k', 40), repeat('a', 16)),
+             'AVISO_INVALIDO', 'tampoco para el dueño');
+select t_ok(admin_registrar_push('https://wns2-par02p.notify.windows.com/w/?token=abc', repeat('k', 40), repeat('a', 16)) is not null
+            and admin_registrar_push('https://web.push.apple.com/abc', repeat('k', 40), repeat('a', 16)) is not null
+            and admin_registrar_push('https://updates.push.services.mozilla.com/wpush/v2/abc', repeat('k', 40), repeat('a', 16)) is not null,
+            'los servicios de push reales (Windows, Apple, Firefox) se aceptan');
+:ROOT
+insert into auth.users (id) select ('00000000-0000-0000-0000-0000000f' || lpad(g::text, 4, '0'))::uuid from generate_series(1, 11) g on conflict do nothing;
+update shops set created_at = now() - interval '2 hours';
+set role authenticated;
+do $$
+declare ok int := 0; frenado boolean := false; g int;
+begin
+  for g in 1..11 loop
+    perform set_config('request.jwt.claims', format('{"sub":"00000000-0000-0000-0000-0000000f%s"}', lpad(g::text, 4, '0')), true);
+    begin
+      perform registrar_negocio('spam-' || g, 'Spam ' || g);
+      ok := ok + 1;
+    exception when others then
+      if sqlerrm like '%DEMASIADOS_REGISTROS%' then frenado := true; end if;
+    end;
+  end loop;
+  perform t_ok(frenado and ok = 10, format('más de 10 negocios nuevos por hora se frenan (pasaron %s)', ok));
+end $$;
 
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
