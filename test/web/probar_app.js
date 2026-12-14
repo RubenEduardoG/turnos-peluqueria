@@ -323,6 +323,15 @@ const server = http.createServer((req, res) => {
   await page.goto(base + '/#/panel'); await page.waitForSelector('.adm-head'); await shot('15-compu-agenda');
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'el panel no se sale de la pantalla');
 
+  // Inicio: el dueño tiene un botón claro que lo lleva al formulario de email y contraseña
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/#/');
+  await page.waitForSelector('#q');
+  await page.screenshot({ path: (process.env.SHOTS || '/tmp') + '/inicio-dueno.png' });
+  await page.click('.home-dueno a[href="#/entrar"]');
+  await page.waitForSelector('#em');
+  check(await page.isVisible('#em') && await page.isVisible('#pw'), 'el botón "Entrar a mi panel" del inicio abre el formulario de email y contraseña');
+  await page.goto(base + '/#/');
   // Página /negocios/: el menú del celular tiene que abrir con la CSP puesta
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + '/negocios/');

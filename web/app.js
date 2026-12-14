@@ -267,8 +267,8 @@
       '<label class="search">' + SEARCH + '<input type="search" id="q" placeholder="Buscá un negocio o servicio" aria-label="Buscar negocio o servicio" autocomplete="off"></label>' +
       '<p class="small center" id="hint">Por ejemplo: corte, masajes, uñas, nutrición</p>' +
       '<div id="res" class="stack" style="width:100%"></div>' +
-      '<a class="home-biz" href="/negocios/">¿Tenés un negocio? <b>Sumalo a K-len</b></a>' +
-      '<a class="home-biz" style="padding-top:0;margin-top:0" href="#/entrar">Entrar al panel de mi negocio</a>' +
+      '<div class="home-dueno"><p class="small">¿Tenés un negocio?</p><div class="home-dueno-btns">' +
+      '<a class="btn primary sm" href="#/entrar">Entrar a mi panel</a><a class="btn outline sm" href="/negocios/">Sumarlo a K-len</a></div></div>' +
       '<p class="credito">Desarrollado por <b>RG Desarrollos</b></p></div>' + clientNav('inicio'));
     var q = $('#q'), timer, seq = 0;
     q.addEventListener('input', function () {
