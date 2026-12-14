@@ -177,6 +177,7 @@
       return { id: s.id, slug: s.slug, nombre: s.business_name, rubro: s.business_type, estado: s.status, activa: active(s), vence: s.paid_until, whatsapp: s.whatsapp_phone, registrada: new Date(Date.now() - 6e5).toISOString(), abono: 40000, email_duenio: 'nuevo@negocio.com', profesionales: 1, servicios: 0, con_horarios: false };
     },
     super_activar: function (a) { var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; s.status = 'active'; s.paid_until = addDays(today(), 30); return { slug: s.slug, estado: 'active', vence: s.paid_until }; },
+    super_eliminar_negocio: function (a) { if (DB.admins.indexOf((me() || {}).id) === -1) throw 'NO_AUTORIZADO'; var s = DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0]; if (!s) throw 'NEGOCIO_INEXISTENTE'; if (a.p_confirmacion !== s.slug) throw 'FALTA_CONFIRMACION'; DB.shops = DB.shops.filter(function (x) { return x !== s; }); return { ok: true, nombre: s.business_name, cuentas_borradas: 1 }; },
     super_suspender: function (a) { DB.shops.filter(function (x) { return x.id === a.p_shop_id; })[0].status = 'suspended'; return { estado: 'suspended' }; },
     eliminar_mi_cuenta: function (a) { if (a.p_confirmacion !== 'ELIMINAR') throw 'FALTA_CONFIRMACION'; var u = me(), s = myShop(); if (s) { DB.shops = DB.shops.filter(function (x) { return x !== s; }); } DB.users = DB.users.filter(function (x) { return x.id !== u.id; }); return { ok: true, negocio_eliminado: !!s }; },
     super_configurar: function (a) { DB.settings.app_url = a.p_app_url; return { ok: true }; }

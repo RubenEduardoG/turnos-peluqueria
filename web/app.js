@@ -45,6 +45,7 @@
     NECESITA_NOTIFICACIONES: 'Primero activá las notificaciones en este celular.',
     OFERTA_NO_DISPONIBLE: 'Esa oferta ya no está disponible.',
     NEGOCIO_INEXISTENTE: 'No encontramos ese negocio.',
+    FALTA_CONFIRMACION: 'Escribilo exactamente como se pide para confirmar.',
     NO_AUTORIZADO: 'No tenés permiso para hacer eso.',
     YA_TENES_NEGOCIO: 'Tu cuenta ya está en un negocio. Para sumarte a otro, usá otro email.',
     YA_TIENE_ACCESO: 'Esa persona ya entra con su usuario.',

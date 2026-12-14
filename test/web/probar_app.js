@@ -276,6 +276,13 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector('text=Habilitado permanente · sin cargo');
   check(true, 'el tablero lo muestra como permanente y sin cargo');
   await shot('11-plataforma');
+  await page.evaluate(() => { window.__MOCKDB.shops.push({ id: 'shop-spam', slug: 'spam-falso', business_name: 'Spam Falso', business_type: 'otro', status: 'pending', paid_until: null }); });
+  await page.goto(base + '/#/plataforma/aprobar/x'); await page.goto(base + '/#/plataforma'); await page.waitForSelector('[data-act=del][data-id=shop-spam]');
+  await page.click('[data-act=del][data-id=shop-spam]'); await page.fill('#cfs', 'otra-cosa'); await page.click('.sheet [data-act=ok]');
+  check(await page.isVisible('#cfe') && await page.evaluate(() => window.__MOCKDB.shops.some((x) => x.id === 'shop-spam')), 'eliminar negocio: sin escribir su dirección no se borra');
+  await page.fill('#cfs', 'spam-falso'); await shot('11c-eliminar'); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('text=Spam Falso fue eliminado.');
+  check(await page.evaluate(() => !window.__MOCKDB.shops.some((x) => x.id === 'shop-spam')), 'eliminar negocio: con la confirmación, el negocio desaparece');
+  await page.waitForSelector('[data-act=precios]');
   await page.fill('#pb', '45000'); await page.fill('#pa', '15000'); await page.click('[data-act=precios]'); await page.waitForSelector('text=Precios guardados.');
   check(await page.evaluate(() => window.__MOCKDB.settings.base === 45000 && window.__MOCKDB.settings.adicional === 15000), 'la plataforma cambia los precios');
 

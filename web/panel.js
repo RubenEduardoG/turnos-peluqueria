@@ -918,7 +918,8 @@
         (x.estado !== 'suspended' ? '<button type="button" class="mini" style="color:var(--danger)" data-act="sus" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '">Suspender</button>' : '<span></span>') +
         (x.whatsapp ? '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(K.waLink(x.whatsapp, 'Hola! Te escribo de K-len por ' + x.nombre + '.')) + '">WhatsApp</a>' : '') +
         '<a class="mini" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#/' + esc(x.slug) + '">Ver página</a>' +
-        '<button type="button" class="mini" style="grid-column:1/-1" data-act="perm" data-id="' + x.id + '" data-on="' + (x.permanente ? '0' : '1') + '" data-n="' + esc(x.nombre) + '">' + (x.permanente ? 'Quitar permanente (vuelve al abono)' : 'Habilitado permanente') + '</button></div></article>';
+        '<button type="button" class="mini" style="grid-column:1/-1" data-act="perm" data-id="' + x.id + '" data-on="' + (x.permanente ? '0' : '1') + '" data-n="' + esc(x.nombre) + '">' + (x.permanente ? 'Quitar permanente (vuelve al abono)' : 'Habilitado permanente') + '</button>' +
+        '<button type="button" class="mini" style="grid-column:1/-1;color:var(--danger)" data-act="del" data-id="' + x.id + '" data-n="' + esc(x.nombre) + '" data-s="' + esc(x.slug) + '">Eliminar negocio</button></div></article>';
     };
     var recientes = (tb.recientes || []).map(function (x) {
       var st = estadoNeg(list.filter(function (y) { return y.id === x.id; })[0] || x);
@@ -967,11 +968,27 @@
           si: async function (b, close) { b.disabled = true; try { await rpc('super_permanente', { p_shop_id: id, p_activar: on }); close(); toast(on ? nom + ' quedó habilitado permanente.' : 'Listo, volvió al abono.'); viewPlataforma(); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }
         });
       },
+      del: function (t) { eliminarNegocio(t.getAttribute('data-id'), t.getAttribute('data-n'), t.getAttribute('data-s'), viewPlataforma); },
       fil: function (t) { P.platFiltro = t.getAttribute('data-f'); viewPlataforma(); },
       cfg: async function () { try { await rpc('super_configurar', { p_app_url: $('#au').value.trim().replace(/\/+$/, '') }); toast('Dirección guardada.'); } catch (e) { toast(K.errMsg(e)); } },
       salir: async function () { await sb.auth.signOut(); K.store.del('inicio'); P.me = null; P.abono = null; location.hash = '#/entrar'; }
     });
     bindAvisos();
+  }
+
+  // Eliminar un negocio desde la plataforma (registros falsos o bajas). Pide escribir su dirección.
+  function eliminarNegocio(id, nombre, slug, despues) {
+    K.sheet('<h2 class="h2">Eliminar ' + esc(nombre) + '</h2><p class="sub">Se borran para siempre el negocio, sus turnos, clientes, cobros, equipo y servicios, y las cuentas de su dueño y profesionales. No tiene vuelta atrás.</p>' +
+      '<label class="field">Para confirmar, escribí <b>' + esc(slug) + '</b><input type="text" id="cfs" autocapitalize="none" autocomplete="off" spellcheck="false"></label><p class="note err" id="cfe" role="alert" hidden></p>' +
+      '<button type="button" class="btn danger" data-act="ok">Eliminar definitivamente</button><button type="button" class="btn ghost" data-act="close">Cancelar</button>', {
+      ok: async function (b, close, bg) {
+        var v = bg.querySelector('#cfs').value.trim().toLowerCase(), e = bg.querySelector('#cfe');
+        if (v !== slug) { e.textContent = 'Escribí ' + slug + ' para confirmar.'; e.hidden = false; return; }
+        b.disabled = true; b.textContent = 'Eliminando…';
+        try { await rpc('super_eliminar_negocio', { p_shop_id: id, p_confirmacion: v }); close(); toast(nombre + ' fue eliminado.'); despues(); }
+        catch (x) { b.disabled = false; b.textContent = 'Eliminar definitivamente'; e.textContent = K.errMsg(x); e.hidden = false; }
+      }
+    });
   }
 
   // Pantalla del enlace del aviso: aceptar un negocio nuevo con un toque
@@ -1007,6 +1024,7 @@
             '<button type="button" class="btn ghost" data-act="perm">Habilitado permanente (sin vencimiento)</button>') +
         '<div class="grid2"><a class="btn ghost" href="#/' + esc(n.slug) + '">Ver su página</a><a class="btn ghost" href="#/plataforma">Ir a mi panel</a></div>' +
         (n.estado !== 'suspended' && !listo ? '<button type="button" class="btn ghost sm" style="color:var(--danger)" data-act="no">No aceptar por ahora</button>' : '') +
+        '<button type="button" class="btn ghost sm" style="color:var(--danger)" data-act="del">Eliminar negocio</button>' +
         '</div>';
     };
     var acciones = {
@@ -1024,6 +1042,7 @@
         try { await rpc('super_permanente', { p_shop_id: n.id, p_activar: true }); n.estado = 'active'; n.activa = true; n.vence = null; n.permanente = true; toast(n.nombre + ' quedó habilitado permanente.'); if (H === location.hash) K.render(cuerpo(), acciones); }
         catch (e) { b.disabled = false; toast(K.errMsg(e)); }
       },
+      del: function () { eliminarNegocio(n.id, n.nombre, n.slug, function () { location.hash = '#/plataforma'; }); },
       no: function () {
         K.sheet('<h2 class="h2">¿No aceptar ' + esc(n.nombre) + '?</h2><p class="sub">Queda suspendido: no aparece en el buscador y nadie puede reservar. Podés activarlo más adelante desde el tablero.</p><button type="button" class="btn danger" data-act="si">No aceptar</button><button type="button" class="btn ghost" data-act="close">Volver</button>', {
           si: async function (b, close) { b.disabled = true; try { await rpc('super_suspender', { p_shop_id: n.id }); close(); n.estado = 'suspended'; toast('Listo.'); if (H === location.hash) K.render(cuerpo(), acciones); } catch (e) { b.disabled = false; toast(K.errMsg(e)); } }

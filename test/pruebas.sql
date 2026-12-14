@@ -618,5 +618,26 @@ begin
   perform t_ok(frenado and ok = 10, format('más de 10 negocios nuevos por hora se frenan (pasaron %s)', ok));
 end $$;
 
+\echo '--- 28. Eliminar un negocio desde la plataforma'
+:ROOT
+select id as spam1 from shops where slug = 'spam-1' \gset
+select count(*) as otros from shops where slug <> 'spam-1' \gset
+:ADMIN
+select t_err(format('select super_eliminar_negocio(%L, %L)', :'spam1', 'spam-1'), 'NO_AUTORIZADO', 'un dueño no puede eliminar negocios ajenos');
+:SUPER
+select t_err(format('select super_eliminar_negocio(%L, %L)', :'spam1', 'otro'), 'FALTA_CONFIRMACION', 'sin escribir la dirección del negocio no se elimina');
+select t_ok((super_eliminar_negocio(:'spam1', ' Spam-1 ') ->> 'cuentas_borradas')::int = 1, 'la plataforma elimina el negocio y la cuenta de su dueño');
+:ROOT
+select t_ok(not exists (select 1 from shops where slug = 'spam-1')
+            and not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000f0001'), 'no queda ni el negocio ni el usuario');
+select t_ok((select count(*) from shops) = :otros and exists (select 1 from shops where slug = 'negocio-a'), 'los demás negocios quedan intactos');
+insert into shop_members (shop_id, user_id, role) select id, '00000000-0000-0000-0000-000000000001', 'professional' from shops where slug = 'spam-2'
+  on conflict do nothing;
+select id as spam2 from shops where slug = 'spam-2' \gset
+:SUPER
+select super_eliminar_negocio(:'spam2', 'spam-2') is not null as x \gset
+:ROOT
+select t_ok(exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000001'), 'nunca borra la cuenta del administrador de la plataforma');
+
 :ROOT
 \echo '--- Todas las pruebas de flujos pasaron'
