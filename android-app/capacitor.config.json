@@ -1,0 +1,12 @@
+{
+  "appId": "ar.com.klen.app",
+  "appName": "K-len",
+  "webDir": "www",
+  "server": {
+    "url": "https://k-len.pages.dev",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#1A1530"
+  }
+}

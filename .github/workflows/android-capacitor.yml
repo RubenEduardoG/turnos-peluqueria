@@ -1,0 +1,79 @@
+# Arma la app de Android de K-len con Capacitor (sin PWABuilder) y la firma
+# con la MISMA llave de subida de siempre, para subirla a Play como versión nueva.
+# Se corre a mano: Actions → "App Android (Capacitor)" → Run workflow.
+# Secrets necesarios (los carga el dueño, nunca van al código):
+#   ANDROID_KEYSTORE_BASE64  el archivo signing.keystore pasado a base64
+#   ANDROID_KEYSTORE_PASS    contraseña del keystore (signing-key-info.txt)
+#   ANDROID_KEY_ALIAS        alias de la llave (signing-key-info.txt)
+#   ANDROID_KEY_PASS         contraseña de la llave (signing-key-info.txt)
+name: App Android (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Número de versión (tiene que ser mayor al último subido a Play)"
+        required: true
+        default: "2"
+      version_name:
+        description: "Nombre de versión"
+        required: true
+        default: "1.1.0"
+
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar Capacitor y crear el proyecto Android
+        run: |
+          npm install
+          npx cap add android
+          npx @capacitor/assets generate --android \
+            --iconBackgroundColor '#1A1530' --iconBackgroundColorDark '#1A1530' \
+            --splashBackgroundColor '#1A1530' --splashBackgroundColorDark '#1A1530'
+          npx cap sync android
+
+      - name: Versión y Android 16 (API 36)
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/; s/versionName \"[^\"]*\"/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
+          sed -i -E "s/(compileSdkVersion|targetSdkVersion) = [0-9]+/\1 = 36/" android/variables.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+          grep -E "compileSdkVersion|targetSdkVersion|minSdkVersion" android/variables.gradle
+
+      - name: Armar el .aab
+        run: cd android && ./gradlew --no-daemon bundleRelease
+
+      - name: Firmar con la llave de subida
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/subida.keystore"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/k-len.aab"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$RUNNER_TEMP/subida.keystore" -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+            "$RUNNER_TEMP/k-len.aab" "$KEY_ALIAS"
+          jarsigner -verify "$RUNNER_TEMP/k-len.aab" | tail -1
+          keytool -list -v -keystore "$RUNNER_TEMP/subida.keystore" -storepass "$KS_PASS" -alias "$KEY_ALIAS" | grep "SHA256:"
+          mkdir -p "$GITHUB_WORKSPACE/salida" && mv "$RUNNER_TEMP/k-len.aab" "$GITHUB_WORKSPACE/salida/k-len-${{ inputs.version_name }}.aab"
+          rm -f "$RUNNER_TEMP/subida.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: k-len-android-${{ inputs.version_name }}
+          path: salida/*.aab
+          retention-days: 7

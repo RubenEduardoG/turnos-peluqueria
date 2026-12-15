@@ -1,0 +1,14 @@
+{
+  "name": "klen-android",
+  "private": true,
+  "description": "Envoltorio de Android (Capacitor) de K-len. Carga https://k-len.pages.dev; se arma en GitHub Actions.",
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
+  }
+}
