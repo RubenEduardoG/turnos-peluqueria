@@ -338,6 +338,8 @@ const server = http.createServer((req, res) => {
   await page.click('.home-dueno a[href="#/entrar"]');
   await page.waitForSelector('#em');
   check(await page.isVisible('#em') && await page.isVisible('#pw'), 'el botón "Entrar a mi panel" del inicio abre el formulario de email y contraseña');
+  await page.goto(base + '/#/'); await page.waitForSelector('#q');
+  check((await page.locator('.home-dueno a[href="#/registro"]', { hasText: 'Sumarlo a K-len' }).count()) === 1, 'el botón "Sumarlo a K-len" va directo a crear la cuenta (#/registro)');
   await page.goto(base + '/#/');
   // Página /negocios/: el menú del celular tiene que abrir con la CSP puesta
   await page.setViewportSize({ width: 390, height: 844 });
